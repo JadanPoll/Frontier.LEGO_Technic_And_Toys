@@ -58,6 +58,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
     <div id="viewport"></div>
     <div class="toolbar">
       <button id="selectTool" class="active">Select</button>
+      <button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button>
       <button id="rotate">Rotate 90°</button>
       <button id="duplicate">Duplicate</button>
       <button id="delete">Delete</button>
@@ -76,7 +77,7 @@ import * as THREE from "three";
 import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/controls/OrbitControls.js";
 import { LDrawLoader } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/loaders/LDrawLoader.js";
 import { LDrawConditionalLineMaterial } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/materials/LDrawConditionalLineMaterial.js";
-const APP_VERSION="0.5.0";
+const APP_VERSION="0.6.0";
 const LDRAW_SHA="1f24cac1821b9a86a5a84cd3a40291aad24679b3";
 const LDRAW_ROOT="https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/"+LDRAW_SHA+"/complete/ldraw/";
 
@@ -140,6 +141,36 @@ function setSelected(root){
  renderInspector();document.querySelectorAll(".part").forEach(el=>el.classList.toggle("selected",el.dataset.id===placing))
 }
 function select(root){setSelected(root)}
+const history=[],HISTORY_LIMIT=80;let historyCursor=-1,historyReplay=false;
+function snapshotModel(){return {assemblyName,parts:instances.map(o=>({id:o.userData.id,part:o.userData.partId,step:o.userData.step,x:o.position.x,z:o.position.z,rot:o.userData.rot})),connections:connections.map(c=>structuredClone(c)),selectedId:selected?.userData.id||null};}
+function renderHistoryControls(){
+ const undo=document.querySelector("#undo"),redo=document.querySelector("#redo");
+ undo.disabled=historyCursor<=0;redo.disabled=historyCursor<0||historyCursor>=history.length-1;
+ undo.title=historyCursor>0?"Undo: "+history[historyCursor].label:"Nothing to undo";
+ redo.title=historyCursor>=0&&historyCursor<history.length-1?"Redo: "+history[historyCursor+1].label:"Nothing to redo";
+}
+function recordHistory(label){
+ if(historyReplay)return;
+ const state=snapshotModel(),encoded=JSON.stringify(state);
+ if(historyCursor>=0&&history[historyCursor].encoded===encoded){renderHistoryControls();return}
+ history.splice(historyCursor+1);history.push({label,state,encoded});historyCursor=history.length-1;
+ if(history.length>HISTORY_LIMIT){history.shift();historyCursor--}
+ renderHistoryControls();
+}
+function restoreHistory(index){
+ const entry=history[index];if(!entry)return;
+ historyReplay=true;
+ try{
+  for(const obj of [...instances])scene.remove(obj);
+  instances.length=0;connections.length=0;assemblyName=entry.state.assemblyName;
+  for(const item of entry.state.parts)makeInstance(partMap.get(item.part),item.x,item.z,item.rot,{id:item.id,step:item.step});
+  connections.push(...entry.state.connections.map(c=>structuredClone(c)));
+  select(instances.find(o=>o.userData.id===entry.state.selectedId)||null);
+  placing=null;dragState=null;snapMarker.visible=false;updateCatalog();renderHistoryControls();
+ }finally{historyReplay=false}
+}
+function undoBuild(){if(historyCursor<=0)return;historyCursor--;restoreHistory(historyCursor);msg("Undo · "+history[historyCursor+1].label+".");}
+function redoBuild(){if(historyCursor>=history.length-1)return;historyCursor++;restoreHistory(historyCursor);msg("Redo · "+history[historyCursor].label+".");}
 function renderInspector(){
  if(!selected){inspector.className="inspect-empty";inspector.textContent=placing?"Placement mode: tap the grid to add "+partMap.get(placing).name+".":"Select a part in the workbench to inspect it.";return}
  const def=partMap.get(selected.userData.partId);inspector.className="";
@@ -190,7 +221,7 @@ function connectedComponent(root){
 function moveSelected(dx,dz){
  if(!selected)return;const group=connectedComponent(selected);
  for(const obj of group){obj.position.x+=dx*pitch;obj.position.z+=dz*pitch}
- renderInspector();msg(group.length>1?"Moved connected assembly · "+group.length+" parts.":"Moved selected part.");
+ renderInspector();recordHistory("Move");msg(group.length>1?"Moved connected assembly · "+group.length+" parts.":"Moved selected part.");
 }
 function rotateSelected(){
  if(!selected)return;const group=connectedComponent(selected),pivot=selected.position,turn=Math.PI/2,cos=Math.cos(turn),sin=Math.sin(turn);
@@ -199,10 +230,10 @@ function rotateSelected(){
   obj.position.x=pivot.x+dx*cos+dz*sin;obj.position.z=pivot.z-dx*sin+dz*cos;
   obj.userData.rot=(obj.userData.rot+turn)%(Math.PI*2);obj.rotation.y=obj.userData.rot;
  }
- renderInspector();msg(group.length>1?"Rotated connected assembly · "+group.length+" parts.":"Rotated selected part by 90°.");
+ renderInspector();recordHistory("Rotate");msg(group.length>1?"Rotated connected assembly · "+group.length+" parts.":"Rotated selected part by 90°.");
 }
-function duplicateSelected(){if(!selected)return;const d=partMap.get(selected.userData.partId);makeInstance(d,selected.position.x+pitch,selected.position.z,selected.userData.rot);placing=null;updateCatalog();msg("Part duplicated.");}
-function deleteSelected(){if(!selected)return;const id=selected.userData.id;for(let i=connections.length-1;i>=0;i--){const c=connections[i];if(c.from.partId===id||c.to.partId===id)connections.splice(i,1)}const i=instances.indexOf(selected);if(i>=0)instances.splice(i,1);scene.remove(selected);selected=null;renderInspector();msg("Part removed.");}
+function duplicateSelected(){if(!selected)return;const d=partMap.get(selected.userData.partId);makeInstance(d,selected.position.x+pitch,selected.position.z,selected.userData.rot);placing=null;updateCatalog();recordHistory("Duplicate");msg("Part duplicated.");}
+function deleteSelected(){if(!selected)return;const id=selected.userData.id;for(let i=connections.length-1;i>=0;i--){const c=connections[i];if(c.from.partId===id||c.to.partId===id)connections.splice(i,1)}const i=instances.indexOf(selected);if(i>=0)instances.splice(i,1);scene.remove(selected);selected=null;renderInspector();recordHistory("Delete");msg("Part removed.");}
 function worldAt(e){
  const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);
  const hit=raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());return hit;
@@ -229,7 +260,7 @@ renderer.domElement.addEventListener("pointerdown",e=>{
   let x=snap(p.x),z=snap(p.z),def=partMap.get(placing),link=null;
   if(def.kind==="pin"){const h=nearestBeamHole(p.x,p.z);if(h){x=h.x;z=h.z;link={targetPartId:h.partId,targetPort:"hole:"+(h.holeIndex+1)};msg("Pin aligned to beam hole "+(h.holeIndex+1)+".");}else msg("Pin added.");}
   else msg(def.name+" added.");
-  makeInstance(def,x,z,0,{connection:link});placing=null;updateCatalog();snapMarker.visible=false;controls.enabled=true;return;
+  makeInstance(def,x,z,0,{connection:link});placing=null;updateCatalog();snapMarker.visible=false;controls.enabled=true;recordHistory("Add "+def.name);return;
  }
  if(hitList.length){
   const root=hitList[0].object.userData.root;if(root){
@@ -252,16 +283,19 @@ function finishPointer(e){
    else msg("Part moved.");
   }else msg(drag.parts.length>1?"Connected parts moved together.":"Part moved.");
  }
- snapMarker.visible=false;renderInspector();
+ snapMarker.visible=false;renderInspector();if(drag.moved)recordHistory("Drag");
 }
 renderer.domElement.addEventListener("pointerup",finishPointer,true);
 renderer.domElement.addEventListener("pointercancel",finishPointer,true);
+document.querySelector("#undo").onclick=undoBuild;document.querySelector("#redo").onclick=redoBuild;
 document.querySelector("#rotate").onclick=rotateSelected;document.querySelector("#duplicate").onclick=duplicateSelected;document.querySelector("#delete").onclick=deleteSelected;
 document.querySelector("#selectTool").onclick=()=>{placing=null;updateCatalog();select(null);msg("Select mode. Choose a part to inspect or a catalog item to place.");};
 document.querySelector("#home").onclick=()=>{camera.position.set(145,145,185);controls.target.set(0,12,0);controls.update()};
-document.querySelector("#clear").onclick=()=>{for(const o of [...instances])scene.remove(o);instances.length=0;connections.length=0;select(null);updateCatalog();msg("Build cleared.");};
+document.querySelector("#clear").onclick=()=>{for(const o of [...instances])scene.remove(o);instances.length=0;connections.length=0;select(null);updateCatalog();recordHistory("Clear build");msg("Build cleared.");};
 window.addEventListener("keydown",e=>{
  if(e.target.matches("input"))return;
+ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="z"){e.preventDefault();e.shiftKey?redoBuild():undoBuild();return}
+ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="y"){e.preventDefault();redoBuild();return}
  if(e.key.toLowerCase()==="r"){rotateSelected();return}
  if(e.key==="Delete"||e.key==="Backspace"){deleteSelected();return}
  const moves={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
@@ -319,14 +353,14 @@ document.querySelector("#loadfile").onchange=async e=>{
   assemblyName=data.assembly.name;
   for(const item of data.parts){const def=partMap.get(item.part),pos=item.pose.position,rot=item.pose.rotation;makeInstance(def,pos[0]*pitch,pos[2]*pitch,rot[1],{id:item.id,step:item.step})}
   connections.push(...data.connections.map(link=>structuredClone(link)));
-  placing=null;updateCatalog();msg("Loaded "+instances.length+" parts and "+connections.length+" connections · "+assemblyName+".");
+  placing=null;updateCatalog();recordHistory("Open model");msg("Loaded "+instances.length+" parts and "+connections.length+" connections · "+assemblyName+".");
  }catch(err){msg("Could not open model; current build kept: "+err.message)}
  e.target.value="";
 };
 function seedPlayground(){
  makeInstance(partMap.get("32316.dat"),0,0,0);
  makeInstance(partMap.get("2780.dat"),0,pitch,0);
- select(null);msg("Sandbox ready.");
+ select(null);recordHistory("Start build");msg("Sandbox ready.");
 }
 function resize(){const r=document.querySelector("#viewport").getBoundingClientRect();camera.aspect=r.width/r.height;camera.updateProjectionMatrix();renderer.setSize(r.width,r.height,false)}
 new ResizeObserver(resize).observe(document.querySelector("#viewport"));resize();updateCatalog();select(null);seedPlayground();
@@ -366,7 +400,7 @@ function initializeVersionCheck(){
  }).catch(err=>{badge.textContent="v"+APP_VERSION+" · update check unavailable";badge.title="Could not check GitHub latest commit: "+err.message});
 }
 function diagnosticsReport(){
- return {application:"Frontier LEGO Engineering Workbench",version:APP_VERSION,page:location.href,buildCommit:(location.pathname.match(/\/([a-f0-9]{40})\/index\.html$/i)||[])[1]||"un-pinned",library:{name:"gkjohnson/ldraw-parts-library",commit:LDRAW_SHA,state:window.ldrawState||"loading",error:window.ldrawError||null},model:{parts:instances.length,connections:connections.length,selected:selected?.userData.id||null,placing},viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio},recentErrors};
+ return {application:"Frontier LEGO Engineering Workbench",version:APP_VERSION,page:location.href,buildCommit:(location.pathname.match(/\/([a-f0-9]{40})\/index\.html$/i)||[])[1]||"un-pinned",library:{name:"gkjohnson/ldraw-parts-library",commit:LDRAW_SHA,state:window.ldrawState||"loading",error:window.ldrawError||null},model:{parts:instances.length,connections:connections.length,selected:selected?.userData.id||null,placing,history:{entries:history.length,cursor:historyCursor,canUndo:historyCursor>0,canRedo:historyCursor>=0&&historyCursor<history.length-1}},viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio},recentErrors};
 }
 function initializeDiagnostics(){
  const d=document.querySelector("#diagDialog"),ta=document.querySelector("#diagText"),refresh=()=>ta.value=JSON.stringify(diagnosticsReport(),null,2);
