@@ -39,6 +39,28 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js"}}
 </script>
+<meta name="application-version" content="0.8.1">
+<script>
+(() => {
+  const owner = "JadanPoll";
+  const repository = "Frontier.LEGO_Technic_And_Toys";
+  const current = location.pathname.match(/\\/JadanPoll\\/Frontier\\.LEGO_Technic_And_Toys\\/([a-f0-9]{40})\\/index\\.html$/i)?.[1] || null;
+  const request = fetch("https://api.github.com/repos/" + owner + "/" + repository + "/commits/main", {
+    cache: "no-store",
+    headers: { Accept: "application/vnd.github+json" },
+  }).then((response) => {
+    if (!response.ok) throw new Error("GitHub API " + response.status);
+    return response.json();
+  }).then(({ sha }) => {
+    if (!/^[a-f0-9]{40}$/i.test(sha || "")) throw new Error("GitHub returned an invalid commit");
+    if (location.hostname === "raw.githack.com" && current !== sha) {
+      location.replace("https://raw.githack.com/" + owner + "/" + repository + "/" + sha + "/index.html");
+    }
+    return { sha };
+  }).catch((error) => ({ error }));
+  window.__LEGO_RELEASE_CHECK__ = request;
+})();
+</script>
 </head>
 <body>
 <header>
