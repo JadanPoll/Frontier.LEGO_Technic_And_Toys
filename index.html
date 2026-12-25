@@ -87,7 +87,7 @@ const parts=[
  {id:"3705.dat",name:"Cross axle · 4L",desc:"LDraw part 3705",color:0x303944,kind:"axle"}
 ];
 const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connections=[];
-let selected=null, placing=null, nextInstanceId=1;
+let selected=null, placing=null, nextInstanceId=1, assemblyName="Untitled build";
 const scene=new THREE.Scene();scene.background=new THREE.Color("#f4f7f9");
 const camera=new THREE.PerspectiveCamera(42,1,.1,2000);camera.position.set(145,145,185);camera.up.set(0,1,0);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -150,12 +150,15 @@ function updateCatalog(){
  const host=document.querySelector("#catalog");host.innerHTML="";
  for(const p of parts){const b=document.createElement("button");b.className="part"+(placing===p.id?" selected":"");b.dataset.id=p.id;b.innerHTML='<svg viewBox="0 0 50 38"><rect x="4" y="10" width="42" height="18" rx="4" fill="#'+p.color.toString(16).padStart(6,"0")+'"/>'+(p.holes?Array.from({length:p.holes},(_,i)=>'<circle cx="'+(9+i*(32/(p.holes-1||1)))+'" cy="19" r="3.2" fill="#edf1f5"/>').join(""):"")+'</svg><span><strong>'+p.name+'</strong><small>'+p.desc+'</small></span>';b.onclick=()=>{placing=p.id;setSelected(null);updateCatalog();msg("Placement mode: tap the workbench to place "+p.name+".");};host.appendChild(b)}
 }
+function beamHolePosition(obj,index){
+ const def=partMap.get(obj.userData.partId),lx=(index-(def.holes-1)/2)*pitch,ang=obj.userData.rot;
+ return {x:obj.position.x+lx*Math.cos(ang),z:obj.position.z-lx*Math.sin(ang)};
+}
 function nearestBeamHole(x,z){
  let best=null,dist=Infinity;
  for(const obj of instances){const d=partMap.get(obj.userData.partId);if(d.kind!=="beam")continue;
- for(let i=0;i<d.holes;i++){const lx=(i-(d.holes-1)/2)*pitch,ang=obj.userData.rot;
- const hx=obj.position.x+lx*Math.cos(ang),hz=obj.position.z+lx*Math.sin(ang),dd=Math.hypot(x-hx,z-hz);
- if(dd<dist){dist=dd;best={x:hx,z:hz,distance:dd,partId:obj.userData.id,holeIndex:i}}}}
+ for(let i=0;i<d.holes;i++){const h=beamHolePosition(obj,i),dd=Math.hypot(x-h.x,z-h.z);
+ if(dd<dist){dist=dd;best={...h,distance:dd,partId:obj.userData.id,holeIndex:i}}}}
  return dist<9?best:null
 }
 function unlinkPart(root){const old=connections.length;for(let i=connections.length-1;i>=0;i--){const c=connections[i];if(c.from.partId===root.userData.id||c.to.partId===root.userData.id)connections.splice(i,1)}return old!==connections.length}
@@ -190,16 +193,60 @@ window.addEventListener("keydown",e=>{
  if(selected&&moves[e.key]){e.preventDefault();const [x,z]=moves[e.key];moveSelected(x,z)}
 });
 document.querySelector("#save").onclick=()=>{
- const data={language:"frontier.lego.build",version:"0.1",assembly:{id:"main",name:"Untitled build",coordinateUnit:"stud"},parts:instances.map(o=>({id:o.userData.id,part:o.userData.partId,assemblyId:"main",step:o.userData.step,pose:{position:[o.position.x/pitch,0,o.position.z/pitch],rotation:[0,o.userData.rot,0]}})),connections,steps:[...new Set(instances.map(o=>o.userData.step))].sort((a,b)=>a-b).map(step=>({id:"step-"+(step+1),index:step,adds:instances.filter(o=>o.userData.step===step).map(o=>o.userData.id)}))};
+ const data={language:"frontier.lego.build",version:"0.1",assembly:{id:"main",name:assemblyName,coordinateUnit:"stud"},parts:instances.map(o=>({id:o.userData.id,part:o.userData.partId,assemblyId:"main",step:o.userData.step,pose:{position:[o.position.x/pitch,0,o.position.z/pitch],rotation:[0,o.userData.rot,0]}})),connections,steps:[...new Set(instances.map(o=>o.userData.step))].sort((a,b)=>a-b).map(step=>({id:"step-"+(step+1),index:step,adds:instances.filter(o=>o.userData.step===step).map(o=>o.userData.id)}))};
  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="lego-build.lbl.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);msg("Saved LEGO Build Language 0.1.");
 };
 document.querySelector("#load").onclick=()=>document.querySelector("#loadfile").click();
+function validateBuild(data){
+ if(!data||data.language!=="frontier.lego.build"||data.version!=="0.1")throw Error("Expected a LEGO Build Language 0.1 file");
+ if(!data.assembly||typeof data.assembly.id!=="string"||!data.assembly.id||typeof data.assembly.name!=="string"||data.assembly.coordinateUnit!=="stud")throw Error("Build assembly metadata is incomplete.");
+ if(!Array.isArray(data.parts)||!Array.isArray(data.connections)||!Array.isArray(data.steps))throw Error("Build must contain parts, connections, and steps arrays.");
+ const byId=new Map();
+ for(const item of data.parts){
+  if(!item||typeof item.id!=="string"||!item.id||byId.has(item.id))throw Error("Part IDs must be nonempty and unique.");
+  if(!partMap.has(item.part))throw Error("This workbench does not have part "+String(item.part)+" in its catalog.");
+  if(item.assemblyId!==data.assembly.id)throw Error("Part "+item.id+" refers to an unsupported assembly.");
+  if(!Number.isInteger(item.step)||item.step<0)throw Error("Part "+item.id+" has an invalid build step.");
+  const position=item.pose?.position,rotation=item.pose?.rotation;
+  if(!Array.isArray(position)||position.length!==3||!position.every(Number.isFinite)||!Array.isArray(rotation)||rotation.length!==3||!rotation.every(Number.isFinite))throw Error("Part "+item.id+" has an invalid 3D pose.");
+  if(Math.abs(position[1])>1e-6||Math.abs(rotation[0])>1e-6||Math.abs(rotation[2])>1e-6)throw Error("Part "+item.id+" uses a 3D pose this workbench cannot yet display without changing it.");
+  byId.set(item.id,item);
+ }
+ const stepByIndex=new Map(),added=new Set();
+ for(const step of data.steps){
+  if(!step||typeof step.id!=="string"||!step.id||!Number.isInteger(step.index)||step.index<0||!Array.isArray(step.adds)||stepByIndex.has(step.index))throw Error("Build steps must have unique nonnegative indices and an adds list.");
+  stepByIndex.set(step.index,step);
+  for(const id of step.adds){
+   const item=byId.get(id);
+   if(!item||item.step!==step.index||added.has(id))throw Error("Build step membership is inconsistent for part "+String(id)+".");
+   added.add(id);
+  }
+ }
+ if(added.size!==byId.size)throw Error("Every part must appear exactly once in its build step.");
+ const occupied=new Set();
+ for(const link of data.connections){
+  const pin=byId.get(link?.from?.partId),beam=byId.get(link?.to?.partId),holeMatch=/^hole:(\d+)$/.exec(link?.to?.port||"");
+  if(link?.type!=="pin-through-hole"||link?.mobility!=="fixed"||!pin||!beam||pin.id===beam.id||link.from.port!=="shaft"||!holeMatch)throw Error("A connection has an unsupported type or endpoint.");
+  const pinDef=partMap.get(pin.part),beamDef=partMap.get(beam.part),hole=Number(holeMatch[1])-1;
+  if(pinDef.kind!=="pin"||beamDef.kind!=="beam"||hole<0||hole>=beamDef.holes)throw Error("A pin connection refers to an incompatible part or beam hole.");
+  const key=beam.id+":"+hole;if(occupied.has(key))throw Error("More than one pin is connected to the same beam hole.");occupied.add(key);
+  const angle=beam.pose.rotation[1],localX=hole-(beamDef.holes-1)/2;
+  const expectedX=beam.pose.position[0]+localX*Math.cos(angle),expectedZ=beam.pose.position[2]-localX*Math.sin(angle);
+  if(Math.hypot(pin.pose.position[0]-expectedX,pin.pose.position[2]-expectedZ)>.01)throw Error("A pin connection does not align with its beam hole.");
+ }
+ return data;
+}
 document.querySelector("#loadfile").onchange=async e=>{
- const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(data.language!=="frontier.lego.build"||data.version!=="0.1"||!Array.isArray(data.parts))throw Error("Expected a LEGO Build Language 0.1 file");
- for(const o of [...instances])scene.remove(o);instances.length=0;connections.length=0;
- for(const item of data.parts){const def=partMap.get(item.part);if(def){const pos=item.pose?.position||[0,0,0],rot=item.pose?.rotation||[0,0,0];makeInstance(def,(Number(pos[0])||0)*pitch,(Number(pos[2])||0)*pitch,Number(rot[1])||0,{id:item.id,step:item.step})}}
- const ids=new Set(instances.map(o=>o.userData.id));for(const link of data.connections||[]){if(ids.has(link.from?.partId)&&ids.has(link.to?.partId))connections.push(link)}
- placing=null;updateCatalog();msg("Loaded "+instances.length+" parts and "+connections.length+" connections.");}catch(err){msg("Could not open model: "+err.message)}e.target.value="";
+ const file=e.target.files[0];if(!file)return;
+ try{
+  const data=validateBuild(JSON.parse(await file.text()));
+  for(const o of [...instances])scene.remove(o);instances.length=0;connections.length=0;
+  assemblyName=data.assembly.name;
+  for(const item of data.parts){const def=partMap.get(item.part),pos=item.pose.position,rot=item.pose.rotation;makeInstance(def,pos[0]*pitch,pos[2]*pitch,rot[1],{id:item.id,step:item.step})}
+  connections.push(...data.connections.map(link=>structuredClone(link)));
+  placing=null;updateCatalog();msg("Loaded "+instances.length+" parts and "+connections.length+" connections · "+assemblyName+".");
+ }catch(err){msg("Could not open model; current build kept: "+err.message)}
+ e.target.value="";
 };
 function resize(){const r=document.querySelector("#viewport").getBoundingClientRect();camera.aspect=r.width/r.height;camera.updateProjectionMatrix();renderer.setSize(r.width,r.height,false)}
 new ResizeObserver(resize).observe(document.querySelector("#viewport"));resize();updateCatalog();select(null);
