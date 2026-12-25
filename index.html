@@ -43,7 +43,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 <body>
 <header>
   <div class="logo">L</div><div class="title">LEGO Engineering · Workbench</div>
-  <span class="tag">A · Compose</span><span id="version" class="tag">v0.4 · checking main…</span>
+  <span class="tag">A · Compose</span><span id="version" class="tag">v0.5 · checking main…</span>
   <div class="spacer"></div>
   <button id="save" class="topbutton">Save model</button><button id="load" class="topbutton">Open</button><button id="diagnostics" class="topbutton">Diagnostics</button><input id="loadfile" type="file" accept=".json,application/json">
 </header>
@@ -76,7 +76,7 @@ import * as THREE from "three";
 import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/controls/OrbitControls.js";
 import { LDrawLoader } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/loaders/LDrawLoader.js";
 import { LDrawConditionalLineMaterial } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/materials/LDrawConditionalLineMaterial.js";
-const APP_VERSION="0.4.0";
+const APP_VERSION="0.5.0";
 const LDRAW_SHA="1f24cac1821b9a86a5a84cd3a40291aad24679b3";
 const LDRAW_ROOT="https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/"+LDRAW_SHA+"/complete/ldraw/";
 
@@ -87,7 +87,7 @@ const parts=[
  {id:"3705.dat",name:"Cross axle · 4L",desc:"LDraw part 3705",color:0x303944,kind:"axle"}
 ];
 const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connections=[];
-let selected=null, placing=null, nextInstanceId=1, assemblyName="Untitled build";
+let selected=null, placing=null, nextInstanceId=1, assemblyName="Untitled build", dragState=null, snapMarker=null;
 const scene=new THREE.Scene();scene.background=new THREE.Color("#f4f7f9");
 const camera=new THREE.PerspectiveCamera(42,1,.1,2000);camera.position.set(145,145,185);camera.up.set(0,1,0);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -99,6 +99,7 @@ const grid=new THREE.GridHelper(440,20,0xb5c2ce,0xdde4e9);grid.position.y=-.15;s
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),new THREE.MeshBasicMaterial({color:0xf4f7f9,transparent:true,opacity:.02}));floor.rotation.x=-Math.PI/2;floor.position.y=-.4;floor.name="floor";scene.add(floor);
 const axes=new THREE.AxesHelper(45);axes.position.set(-88,.1,-88);scene.add(axes);
 const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
+snapMarker=new THREE.Mesh(new THREE.TorusGeometry(5.7,1.15,8,28),new THREE.MeshBasicMaterial({color:0x27a96b,transparent:true,opacity:.92}));snapMarker.rotation.x=Math.PI/2;snapMarker.visible=false;snapMarker.userData.preview=true;scene.add(snapMarker);
 const statusEl=document.querySelector("#status"), inspector=document.querySelector("#inspector"), libraryStatus=document.querySelector("#libraryStatus");
 const recentErrors=[];window.addEventListener("error",e=>{recentErrors.push({type:"error",message:e.message,at:new Date().toISOString()});if(recentErrors.length>20)recentErrors.shift()});window.addEventListener("unhandledrejection",e=>{recentErrors.push({type:"rejection",message:String(e.reason),at:new Date().toISOString()});if(recentErrors.length>20)recentErrors.shift()});
 function msg(s){statusEl.textContent=s}
@@ -162,9 +163,17 @@ function beamHolePosition(obj,index){
 function nearestBeamHole(x,z){
  let best=null,dist=Infinity;
  for(const obj of instances){const d=partMap.get(obj.userData.partId);if(d.kind!=="beam")continue;
- for(let i=0;i<d.holes;i++){const h=beamHolePosition(obj,i),dd=Math.hypot(x-h.x,z-h.z);
- if(dd<dist){dist=dd;best={...h,distance:dd,partId:obj.userData.id,holeIndex:i}}}}
+ for(let i=0;i<d.holes;i++){
+  const port="hole:"+(i+1);if(connections.some(c=>c.to.partId===obj.userData.id&&c.to.port===port))continue;
+  const h=beamHolePosition(obj,i),dd=Math.hypot(x-h.x,z-h.z);
+  if(dd<dist){dist=dd;best={...h,distance:dd,partId:obj.userData.id,holeIndex:i}}
+ }}
  return dist<9?best:null
+}
+function previewHole(point){
+ if(!placing||partMap.get(placing)?.kind!=="pin"||!point){snapMarker.visible=false;return}
+ const h=nearestBeamHole(point.x,point.z);if(!h){snapMarker.visible=false;return}
+ snapMarker.position.set(h.x,4.3,h.z);snapMarker.visible=true;
 }
 function connectedComponent(root){
  const byId=new Map(instances.map(o=>[o.userData.id,o])),group=[root],seen=new Set([root.userData.id]);
@@ -197,17 +206,55 @@ function worldAt(e){
  const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);
  const hit=raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());return hit;
 }
+renderer.domElement.addEventListener("pointermove",e=>{
+ if(dragState&&dragState.pointerId===e.pointerId){
+  e.preventDefault();const p=worldAt(e);if(!p)return;
+  const dx=Math.round((p.x-dragState.startX)/pitch)*pitch,dz=Math.round((p.z-dragState.startZ)/pitch)*pitch;
+  for(const item of dragState.parts){item.obj.position.x=item.x+dx;item.obj.position.z=item.z+dz}
+  dragState.moved=dragState.moved||dx!==0||dz!==0;
+  if(partMap.get(dragState.root.userData.partId)?.kind==="pin"&&!connections.some(c=>c.from.partId===dragState.root.userData.id||c.to.partId===dragState.root.userData.id))previewHole(dragState.root.position);
+  renderInspector();return;
+ }
+ if(placing){const p=worldAt(e);previewHole(p);return}
+ snapMarker.visible=false;
+},true);
+renderer.domElement.addEventListener("pointerleave",()=>{if(!dragState)snapMarker.visible=false;});
 renderer.domElement.addEventListener("pointerdown",e=>{
  if(e.target.closest?.(".toolbar"))return;
  const p=worldAt(e);if(!p)return;const snap=v=>Math.round(v/pitch)*pitch;
  const hitList=raycaster.intersectObjects(instances,true);
- if(placing){let x=snap(p.x),z=snap(p.z),def=partMap.get(placing);
- let link=null;if(def.kind==="pin"){const h=nearestBeamHole(p.x,p.z);if(h){x=h.x;z=h.z;link={targetPartId:h.partId,targetPort:"hole:"+(h.holeIndex+1)};msg("Pin aligned and connected to beam hole "+(h.holeIndex+1)+".");}else msg("Pin placed on the grid without a connection.");}
- else msg(def.name+" placed.");
- makeInstance(def,x,z,0,{connection:link});placing=null;updateCatalog();controls.enabled=true;return}
- if(hitList.length){const root=hitList[0].object.userData.root;if(root){select(root);msg("Selected "+partMap.get(root.userData.partId).name+".");return}}
- select(null);msg("Choose a part, then tap the grid to place it.");
-});
+ if(placing){
+  controls.enabled=false;
+  let x=snap(p.x),z=snap(p.z),def=partMap.get(placing),link=null;
+  if(def.kind==="pin"){const h=nearestBeamHole(p.x,p.z);if(h){x=h.x;z=h.z;link={targetPartId:h.partId,targetPort:"hole:"+(h.holeIndex+1)};msg("Pin aligned to beam hole "+(h.holeIndex+1)+".");}else msg("Pin added.");}
+  else msg(def.name+" added.");
+  makeInstance(def,x,z,0,{connection:link});placing=null;updateCatalog();snapMarker.visible=false;controls.enabled=true;return;
+ }
+ if(hitList.length){
+  const root=hitList[0].object.userData.root;if(root){
+   select(root);controls.enabled=false;renderer.domElement.setPointerCapture(e.pointerId);
+   dragState={root,pointerId:e.pointerId,startX:p.x,startZ:p.z,parts:connectedComponent(root).map(obj=>({obj,x:obj.position.x,z:obj.position.z})),moved:false};
+   return;
+  }
+ }
+ select(null);msg("Sandbox");
+},true);
+function finishPointer(e){
+ if(!dragState||dragState.pointerId!==e.pointerId)return;
+ const drag=dragState;dragState=null;controls.enabled=true;
+ if(renderer.domElement.hasPointerCapture(e.pointerId))renderer.domElement.releasePointerCapture(e.pointerId);
+ if(drag.moved){
+  const def=partMap.get(drag.root.userData.partId);
+  if(def.kind==="pin"&&!connections.some(c=>c.from.partId===drag.root.userData.id||c.to.partId===drag.root.userData.id)){
+   const h=nearestBeamHole(drag.root.position.x,drag.root.position.z);
+   if(h){drag.root.position.set(h.x,0,h.z);connections.push({id:"connection-"+drag.root.userData.id,type:"pin-through-hole",from:{partId:drag.root.userData.id,port:"shaft"},to:{partId:h.partId,port:"hole:"+(h.holeIndex+1)},mobility:"fixed"});msg("Pin seated in beam hole "+(h.holeIndex+1)+".");}
+   else msg("Part moved.");
+  }else msg(drag.parts.length>1?"Connected parts moved together.":"Part moved.");
+ }
+ snapMarker.visible=false;renderInspector();
+}
+renderer.domElement.addEventListener("pointerup",finishPointer,true);
+renderer.domElement.addEventListener("pointercancel",finishPointer,true);
 document.querySelector("#rotate").onclick=rotateSelected;document.querySelector("#duplicate").onclick=duplicateSelected;document.querySelector("#delete").onclick=deleteSelected;
 document.querySelector("#selectTool").onclick=()=>{placing=null;updateCatalog();select(null);msg("Select mode. Choose a part to inspect or a catalog item to place.");};
 document.querySelector("#home").onclick=()=>{camera.position.set(145,145,185);controls.target.set(0,12,0);controls.update()};
@@ -275,8 +322,13 @@ document.querySelector("#loadfile").onchange=async e=>{
  }catch(err){msg("Could not open model; current build kept: "+err.message)}
  e.target.value="";
 };
+function seedPlayground(){
+ makeInstance(partMap.get("32316.dat"),0,0,0);
+ makeInstance(partMap.get("2780.dat"),0,pitch,0);
+ select(null);msg("Sandbox ready.");
+}
 function resize(){const r=document.querySelector("#viewport").getBoundingClientRect();camera.aspect=r.width/r.height;camera.updateProjectionMatrix();renderer.setSize(r.width,r.height,false)}
-new ResizeObserver(resize).observe(document.querySelector("#viewport"));resize();updateCatalog();select(null);
+new ResizeObserver(resize).observe(document.querySelector("#viewport"));resize();updateCatalog();select(null);seedPlayground();
 initializeLDraw();initializeVersionCheck();initializeDiagnostics();
 
 async function initializeLDraw(){
