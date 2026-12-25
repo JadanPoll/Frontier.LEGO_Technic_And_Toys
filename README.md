@@ -15,13 +15,13 @@ The initial catalog uses actual LDraw part geometry for four parts:
 | Technic friction pin | `2780.dat` |
 | Technic axle, 4L | `3705.dat` |
 
-Geometry is loaded from the pinned snapshot of [gkjohnson/ldraw-parts-library](https://github.com/gkjohnson/ldraw-parts-library/tree/1f24cac1821b9a86a5a84cd3a40291aad24679b3). The workbench displays its library state and keeps schematic fallback geometry available if network loading fails. LDraw supplies part geometry; it does not by itself provide verified connection compatibility. The current pin-to-beam-hole snap is a narrow prototype heuristic.
+Geometry is loaded from the pinned snapshot of [gkjohnson/ldraw-parts-library](https://github.com/gkjohnson/ldraw-parts-library/tree/1f24cac1821b9a86a5a84cd3a40291aad24679b3). The workbench displays its library state and keeps schematic fallback geometry available if network loading fails. LDraw supplies part geometry; it does not by itself provide verified connection compatibility. The current connector rule is deliberately narrow: a friction pin can snap to a beam hole, and that fixed connection moves and rotates with the connected assembly. This is an explicit prototype rule, not a general connector solver.
 
 ## Version and diagnostics
 
 The header badge shows the app version and latest `main` commit when GitHub's API is reachable. On the `raw.githack.com` preview it redirects an outdated or unpinned page to the newest commit-pinned build, avoiding a mutable `main` URL and reducing stale-cache confusion. Clicking the badge opens the latest pinned build.
 
-Use **Diagnostics** to refresh and copy a report containing the build and LDraw commit, library load state, model counts, viewport details, and recent browser errors. If the update check or library fetch cannot reach its source, the page reports that state and preserves the available workbench behavior.
+Use **Diagnostics** to refresh and copy a report containing the build and LDraw commit, library load state, model counts, viewport details, and recent browser errors. If the update check or library fetch cannot reach its source, the page reports that state and preserves the available workbench behavior. Opening an LBL file checks catalog support, poses, step membership, connector endpoints, and pin-to-hole alignment before replacing the current model. Unsupported 3D poses or parts are rejected with a status message instead of being silently flattened or dropped.
 
 ## Build language
 
