@@ -81,8 +81,8 @@ const parts=[
  {id:"pin",name:"Friction pin",desc:"Pin · snaps to beam holes",color:0x202833,kind:"pin"},
  {id:"axle",name:"Cross axle",desc:"Axle · schematic cross section",color:0x303944,kind:"axle"}
 ];
-const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[];
-let selected=null, placing=null;
+const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connections=[];
+let selected=null, placing=null, nextInstanceId=1;
 const scene=new THREE.Scene();scene.background=new THREE.Color("#f4f7f9");
 const camera=new THREE.PerspectiveCamera(42,1,.1,2000);camera.position.set(145,145,185);camera.up.set(0,1,0);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -118,11 +118,15 @@ function createMesh(def){
  if(def.kind==="pin"){mesh.position.y=0}
  return mesh
 }
-function makeInstance(def,x,z,rot=0){
- const root=new THREE.Group();root.userData={partId:def.id,rot};
+function makeInstance(def,x,z,rot=0,opts={}){
+ const root=new THREE.Group(),id=opts.id||"part-"+nextInstanceId++;
+ if(opts.id){const n=Number(String(opts.id).replace("part-",""));if(Number.isFinite(n))nextInstanceId=Math.max(nextInstanceId,n+1)}
+ root.userData={id,partId:def.id,rot,step:Number.isInteger(opts.step)?opts.step:instances.length};
  const body=createMesh(def);root.add(body);root.position.set(x,0,z);root.rotation.y=rot;
  root.traverse(o=>{if(o.isMesh)o.userData.root=root});
- scene.add(root);instances.push(root);select(root);return root
+ scene.add(root);instances.push(root);
+ if(opts.connection)connections.push({id:"connection-"+root.userData.id,type:"pin-through-hole",from:{partId:root.userData.id,port:"shaft"},to:{partId:opts.connection.targetPartId,port:opts.connection.targetPort},mobility:"fixed"});
+ select(root);return root
 }
 function setSelected(root){
  selected=root;for(const obj of instances){obj.traverse(o=>{if(o.isMesh){o.material.emissive?.setHex(obj===root?0x18304a:0x000000);o.material.emissiveIntensity=obj===root?.22:0}})}
@@ -132,8 +136,8 @@ function select(root){setSelected(root)}
 function renderInspector(){
  if(!selected){inspector.className="inspect-empty";inspector.textContent=placing?"Placement mode: tap the grid to add "+partMap.get(placing).name+".":"Select a part in the workbench to inspect it.";return}
  const def=partMap.get(selected.userData.partId);inspector.className="";
- inspector.innerHTML='<div class="field"><label>PART</label><strong>'+def.name+'</strong></div><div class="field"><label>POSITION · GRID UNITS</label><div>'+Math.round(selected.position.x/pitch)+', '+Math.round(selected.position.z/pitch)+'</div></div><div class="field"><label>ROTATION</label><div>'+Math.round(THREE.MathUtils.radToDeg(selected.userData.rot))+'°</div></div><div class="actions"><button data-move="0,-1">↑ Move</button><button data-move="0,1">↓ Move</button><button data-move="-1,0">← Move</button><button data-move="1,0">→ Move</button><button id="insRotate">Rotate</button><button id="insDuplicate">Duplicate</button><button id="insDelete">Delete</button></div><div class="stats"><span>Parts in model</span><b>'+instances.length+'</b><span>Model format</span><b>Workbench JSON</b></div>';
- inspector.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const [x,z]=b.dataset.move.split(",").map(Number);selected.position.x+=x*pitch;selected.position.z+=z*pitch;renderInspector()});
+ inspector.innerHTML='<div class="field"><label>PART</label><strong>'+def.name+'</strong></div><div class="field"><label>POSITION · GRID UNITS</label><div>'+Math.round(selected.position.x/pitch)+', '+Math.round(selected.position.z/pitch)+'</div></div><div class="field"><label>ROTATION</label><div>'+Math.round(THREE.MathUtils.radToDeg(selected.userData.rot))+'°</div></div><div class="actions"><button data-move="0,-1">↑ Move</button><button data-move="0,1">↓ Move</button><button data-move="-1,0">← Move</button><button data-move="1,0">→ Move</button><button id="insRotate">Rotate</button><button id="insDuplicate">Duplicate</button><button id="insDelete">Delete</button></div><div class="stats"><span>Parts in model</span><b>'+instances.length+'</b><span>Connections</span><b>'+connections.length+'</b><span>Model format</span><b>LBL 0.1</b></div>';
+ inspector.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const [x,z]=b.dataset.move.split(",").map(Number);moveSelected(x,z)});
  inspector.querySelector("#insRotate").onclick=rotateSelected;inspector.querySelector("#insDuplicate").onclick=duplicateSelected;inspector.querySelector("#insDelete").onclick=deleteSelected;
 }
 function updateCatalog(){
@@ -143,14 +147,16 @@ function updateCatalog(){
 function nearestBeamHole(x,z){
  let best=null,dist=Infinity;
  for(const obj of instances){const d=partMap.get(obj.userData.partId);if(d.kind!=="beam")continue;
- for(let i=0;i<d.holes;i++){const lx=(i-(d.holes-1)/2)*pitch, lz=0,ang=obj.userData.rot;
- const hx=obj.position.x+lx*Math.cos(ang)-lz*Math.sin(ang),hz=obj.position.z+lx*Math.sin(ang)+lz*Math.cos(ang),dd=Math.hypot(x-hx,z-hz);
- if(dd<dist){dist=dd;best={x:hx,z:hz,distance:dd}}}}
+ for(let i=0;i<d.holes;i++){const lx=(i-(d.holes-1)/2)*pitch,ang=obj.userData.rot;
+ const hx=obj.position.x+lx*Math.cos(ang),hz=obj.position.z+lx*Math.sin(ang),dd=Math.hypot(x-hx,z-hz);
+ if(dd<dist){dist=dd;best={x:hx,z:hz,distance:dd,partId:obj.userData.id,holeIndex:i}}}}
  return dist<9?best:null
 }
-function rotateSelected(){if(!selected)return;selected.userData.rot=(selected.userData.rot+Math.PI/2)%(Math.PI*2);selected.rotation.y=selected.userData.rot;renderInspector();msg("Rotated selected part by 90°.");}
+function unlinkPart(root){const old=connections.length;for(let i=connections.length-1;i>=0;i--){const c=connections[i];if(c.from.partId===root.userData.id||c.to.partId===root.userData.id)connections.splice(i,1)}return old!==connections.length}
+function moveSelected(dx,dz){if(!selected)return;const unlinked=unlinkPart(selected);selected.position.x+=dx*pitch;selected.position.z+=dz*pitch;renderInspector();if(unlinked)msg("Moved part; its previous connection was removed.")}
+function rotateSelected(){if(!selected)return;const unlinked=unlinkPart(selected);selected.userData.rot=(selected.userData.rot+Math.PI/2)%(Math.PI*2);selected.rotation.y=selected.userData.rot;renderInspector();msg(unlinked?"Rotated part; its previous connection was removed.":"Rotated selected part by 90°.");}
 function duplicateSelected(){if(!selected)return;const d=partMap.get(selected.userData.partId);makeInstance(d,selected.position.x+pitch,selected.position.z,selected.userData.rot);placing=null;updateCatalog();msg("Part duplicated.");}
-function deleteSelected(){if(!selected)return;const i=instances.indexOf(selected);if(i>=0)instances.splice(i,1);scene.remove(selected);selected=null;renderInspector();msg("Part removed.");}
+function deleteSelected(){if(!selected)return;const id=selected.userData.id;for(let i=connections.length-1;i>=0;i--){const c=connections[i];if(c.from.partId===id||c.to.partId===id)connections.splice(i,1)}const i=instances.indexOf(selected);if(i>=0)instances.splice(i,1);scene.remove(selected);selected=null;renderInspector();msg("Part removed.");}
 function worldAt(e){
  const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);
  const hit=raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());return hit;
@@ -160,33 +166,34 @@ renderer.domElement.addEventListener("pointerdown",e=>{
  const p=worldAt(e);if(!p)return;const snap=v=>Math.round(v/pitch)*pitch;
  const hitList=raycaster.intersectObjects(instances,true);
  if(placing){let x=snap(p.x),z=snap(p.z),def=partMap.get(placing);
- if(def.kind==="pin"){const h=nearestBeamHole(p.x,p.z);if(h){x=h.x;z=h.z;msg("Pin aligned to a beam hole.");}else msg("Pin placed on the grid. Move it onto a beam hole to connect it.");}
+ let link=null;if(def.kind==="pin"){const h=nearestBeamHole(p.x,p.z);if(h){x=h.x;z=h.z;link={targetPartId:h.partId,targetPort:"hole:"+(h.holeIndex+1)};msg("Pin aligned and connected to beam hole "+(h.holeIndex+1)+".");}else msg("Pin placed on the grid without a connection.");}
  else msg(def.name+" placed.");
- makeInstance(def,x,z);placing=null;updateCatalog();controls.enabled=true;return}
+ makeInstance(def,x,z,0,{connection:link});placing=null;updateCatalog();controls.enabled=true;return}
  if(hitList.length){const root=hitList[0].object.userData.root;if(root){select(root);msg("Selected "+partMap.get(root.userData.partId).name+".");return}}
  select(null);msg("Choose a part, then tap the grid to place it.");
 });
 document.querySelector("#rotate").onclick=rotateSelected;document.querySelector("#duplicate").onclick=duplicateSelected;document.querySelector("#delete").onclick=deleteSelected;
 document.querySelector("#selectTool").onclick=()=>{placing=null;updateCatalog();select(null);msg("Select mode. Choose a part to inspect or a catalog item to place.");};
 document.querySelector("#home").onclick=()=>{camera.position.set(145,145,185);controls.target.set(0,12,0);controls.update()};
-document.querySelector("#clear").onclick=()=>{for(const o of [...instances])scene.remove(o);instances.length=0;select(null);updateCatalog();msg("Build cleared.");};
+document.querySelector("#clear").onclick=()=>{for(const o of [...instances])scene.remove(o);instances.length=0;connections.length=0;select(null);updateCatalog();msg("Build cleared.");};
 window.addEventListener("keydown",e=>{
  if(e.target.matches("input"))return;
  if(e.key.toLowerCase()==="r"){rotateSelected();return}
  if(e.key==="Delete"||e.key==="Backspace"){deleteSelected();return}
  const moves={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
- if(selected&&moves[e.key]){e.preventDefault();const [x,z]=moves[e.key];selected.position.x+=x*pitch;selected.position.z+=z*pitch;renderInspector()}
+ if(selected&&moves[e.key]){e.preventDefault();const [x,z]=moves[e.key];moveSelected(x,z)}
 });
 document.querySelector("#save").onclick=()=>{
- const data={format:"frontier.lego-workbench.v0",parts:instances.map(o=>({part:o.userData.partId,x:o.position.x,z:o.position.z,rotation:o.userData.rot}))};
- const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="lego-build.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);msg("Saved model JSON.");
+ const data={language:"frontier.lego.build",version:"0.1",assembly:{id:"main",name:"Untitled build"},parts:instances.map(o=>({id:o.userData.id,part:o.userData.partId,assemblyId:"main",step:o.userData.step,pose:{position:[o.position.x,0,o.position.z],rotation:[0,o.userData.rot,0]}})),connections,steps:[...new Set(instances.map(o=>o.userData.step))].sort((a,b)=>a-b).map(step=>({id:"step-"+(step+1),index:step,adds:instances.filter(o=>o.userData.step===step).map(o=>o.userData.id)}))};
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="lego-build.lbl.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);msg("Saved LEGO Build Language 0.1.");
 };
 document.querySelector("#load").onclick=()=>document.querySelector("#loadfile").click();
 document.querySelector("#loadfile").onchange=async e=>{
- const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(data.format!=="frontier.lego-workbench.v0"||!Array.isArray(data.parts))throw Error("Unsupported model format");
- for(const o of [...instances])scene.remove(o);instances.length=0;
- for(const item of data.parts){const def=partMap.get(item.part);if(def)makeInstance(def,Number(item.x)||0,Number(item.z)||0,Number(item.rotation)||0)}
- placing=null;updateCatalog();msg("Loaded "+instances.length+" parts.");}catch(err){msg("Could not open model: "+err.message)}e.target.value="";
+ const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(data.language!=="frontier.lego.build"||data.version!=="0.1"||!Array.isArray(data.parts))throw Error("Expected a LEGO Build Language 0.1 file");
+ for(const o of [...instances])scene.remove(o);instances.length=0;connections.length=0;
+ for(const item of data.parts){const def=partMap.get(item.part);if(def){const pos=item.pose?.position||[0,0,0],rot=item.pose?.rotation||[0,0,0];makeInstance(def,Number(pos[0])||0,Number(pos[2])||0,Number(rot[1])||0,{id:item.id,step:item.step})}}
+ const ids=new Set(instances.map(o=>o.userData.id));for(const link of data.connections||[]){if(ids.has(link.from?.partId)&&ids.has(link.to?.partId))connections.push(link)}
+ placing=null;updateCatalog();msg("Loaded "+instances.length+" parts and "+connections.length+" connections.");}catch(err){msg("Could not open model: "+err.message)}e.target.value="";
 };
 function resize(){const r=document.querySelector("#viewport").getBoundingClientRect();camera.aspect=r.width/r.height;camera.updateProjectionMatrix();renderer.setSize(r.width,r.height,false)}
 new ResizeObserver(resize).observe(document.querySelector("#viewport"));resize();updateCatalog();select(null);
