@@ -43,7 +43,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 <body>
 <header>
   <div class="logo">L</div><div class="title">LEGO Engineering · Workbench</div>
-  <span class="tag">A · Compose</span><span id="version" class="tag">v0.6 · checking main…</span>
+  <span class="tag">A · Compose</span><span id="version" class="tag">v0.7 · checking main…</span>
   <div class="spacer"></div>
   <button id="save" class="topbutton">Save model</button><button id="load" class="topbutton">Open</button><button id="diagnostics" class="topbutton">Diagnostics</button><input id="loadfile" type="file" accept=".json,application/json">
 </header>
@@ -59,6 +59,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
     <div class="toolbar">
       <button id="selectTool" class="active">Select</button>
       <button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button>
+      <button id="stepPrev" title="Previous build step">Step ‹</button><span id="stepLabel" class="step-label">Step 1</span><button id="stepNext" title="Next build step">Step ›</button><button id="stepPreview">Preview</button>
       <button id="rotate">Rotate 90°</button>
       <button id="duplicate">Duplicate</button>
       <button id="delete">Delete</button>
@@ -77,7 +78,7 @@ import * as THREE from "three";
 import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/controls/OrbitControls.js";
 import { LDrawLoader } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/loaders/LDrawLoader.js";
 import { LDrawConditionalLineMaterial } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/materials/LDrawConditionalLineMaterial.js";
-const APP_VERSION="0.6.0";
+const APP_VERSION="0.7.0";
 const LDRAW_SHA="1f24cac1821b9a86a5a84cd3a40291aad24679b3";
 const LDRAW_ROOT="https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/"+LDRAW_SHA+"/complete/ldraw/";
 
@@ -88,7 +89,7 @@ const parts=[
  {id:"3705.dat",name:"Cross axle · 4L",desc:"LDraw part 3705",color:0x303944,kind:"axle"}
 ];
 const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connections=[];
-let selected=null, placing=null, nextInstanceId=1, assemblyName="Untitled build", dragState=null, snapMarker=null;
+let selected=null, placing=null, nextInstanceId=1, currentStep=0, sequencePreview=false, previewStepIndex=0, assemblyName="Untitled build", dragState=null, snapMarker=null;
 const scene=new THREE.Scene();scene.background=new THREE.Color("#f4f7f9");
 const camera=new THREE.PerspectiveCamera(42,1,.1,2000);camera.position.set(145,145,185);camera.up.set(0,1,0);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -142,8 +143,37 @@ function setSelected(root){
 }
 function select(root){setSelected(root)}
 const history=[],HISTORY_LIMIT=80;let historyCursor=-1,historyReplay=false;
+function stepIndices(){return [...new Set(instances.map(o=>o.userData.step))].sort((a,b)=>a-b);}
+function applySequenceVisibility(){
+ const steps=stepIndices(),visibleThrough=steps[previewStepIndex]??0;
+ for(const obj of instances)obj.visible=!sequencePreview||obj.userData.step<=visibleThrough;
+}
+function refreshStepControls(){
+ const steps=stepIndices(),label=document.querySelector("#stepLabel"),prev=document.querySelector("#stepPrev"),next=document.querySelector("#stepNext"),preview=document.querySelector("#stepPreview");
+ if(sequencePreview){
+  previewStepIndex=Math.max(0,Math.min(previewStepIndex,steps.length-1));
+  label.textContent="Preview "+(previewStepIndex+1)+" / "+steps.length;
+  prev.disabled=previewStepIndex<=0;next.disabled=previewStepIndex>=steps.length-1;preview.textContent="Edit";
+ }else{
+  const count=instances.filter(o=>o.userData.step===currentStep).length;
+  label.textContent="Step "+(currentStep+1)+" · "+count;
+  prev.disabled=currentStep===0;next.disabled=false;preview.textContent="Preview";applySequenceVisibility();
+ }
+}
+function moveStep(delta){
+ if(sequencePreview){previewStepIndex=Math.max(0,Math.min(previewStepIndex+delta,stepIndices().length-1));applySequenceVisibility();}
+ else currentStep=Math.max(0,currentStep+delta);
+ refreshStepControls();
+}
+function toggleSequencePreview(){
+ if(!sequencePreview){
+  const steps=stepIndices();if(!steps.length){msg("Add a part before previewing steps.");return}
+  sequencePreview=true;previewStepIndex=0;placing=null;select(null);
+ }else{sequencePreview=false;for(const obj of instances)obj.visible=true}
+ updateCatalog();refreshStepControls();msg(sequencePreview?"Build preview · step 1.":"Build editing resumed.");
+}
 
-function snapshotModel(){return {assemblyName,parts:instances.map(o=>({id:o.userData.id,part:o.userData.partId,step:o.userData.step,x:o.position.x,z:o.position.z,rot:o.userData.rot})),connections:connections.map(c=>structuredClone(c)),selectedId:selected?.userData.id||null};}
+function snapshotModel(){return {assemblyName,currentStep,parts:instances.map(o=>({id:o.userData.id,part:o.userData.partId,step:o.userData.step,x:o.position.x,z:o.position.z,rot:o.userData.rot})),connections:connections.map(c=>structuredClone(c)),selectedId:selected?.userData.id||null};}
 function renderHistoryControls(){
  const undo=document.querySelector("#undo"),redo=document.querySelector("#redo");
  undo.disabled=historyCursor<=0;redo.disabled=historyCursor<0||historyCursor>=history.length-1;
@@ -163,11 +193,11 @@ function restoreHistory(index){
  historyReplay=true;
  try{
   for(const obj of [...instances])scene.remove(obj);
-  instances.length=0;connections.length=0;assemblyName=entry.state.assemblyName;
+  instances.length=0;connections.length=0;assemblyName=entry.state.assemblyName;currentStep=entry.state.currentStep||0;sequencePreview=false;
   for(const item of entry.state.parts)makeInstance(partMap.get(item.part),item.x,item.z,item.rot,{id:item.id,step:item.step});
   connections.push(...entry.state.connections.map(c=>structuredClone(c)));
   select(instances.find(o=>o.userData.id===entry.state.selectedId)||null);
-  placing=null;dragState=null;snapMarker.visible=false;updateCatalog();renderHistoryControls();
+  placing=null;dragState=null;snapMarker.visible=false;updateCatalog();refreshStepControls();renderHistoryControls();
  }finally{historyReplay=false}
 }
 function undoBuild(){if(historyCursor<=0)return;historyCursor--;restoreHistory(historyCursor);msg("Undo · "+history[historyCursor+1].label+".");}
@@ -186,7 +216,7 @@ function renderInspector(){
 }
 function updateCatalog(){
  const host=document.querySelector("#catalog");host.innerHTML="";
- for(const p of parts){const b=document.createElement("button");b.className="part"+(placing===p.id?" selected":"");b.dataset.id=p.id;b.innerHTML='<svg viewBox="0 0 50 38"><rect x="4" y="10" width="42" height="18" rx="4" fill="#'+p.color.toString(16).padStart(6,"0")+'"/>'+(p.holes?Array.from({length:p.holes},(_,i)=>'<circle cx="'+(9+i*(32/(p.holes-1||1)))+'" cy="19" r="3.2" fill="#edf1f5"/>').join(""):"")+'</svg><span><strong>'+p.name+'</strong><small>'+p.desc+'</small></span>';b.onclick=()=>{placing=p.id;setSelected(null);updateCatalog();msg("Placement mode: tap the workbench to place "+p.name+".");};host.appendChild(b)}
+ for(const p of parts){const b=document.createElement("button");b.className="part"+(placing===p.id?" selected":"");b.dataset.id=p.id;b.innerHTML='<svg viewBox="0 0 50 38"><rect x="4" y="10" width="42" height="18" rx="4" fill="#'+p.color.toString(16).padStart(6,"0")+'"/>'+(p.holes?Array.from({length:p.holes},(_,i)=>'<circle cx="'+(9+i*(32/(p.holes-1||1)))+'" cy="19" r="3.2" fill="#edf1f5"/>').join(""):"")+'</svg><span><strong>'+p.name+'</strong><small>'+p.desc+'</small></span>';b.onclick=()=>{if(sequencePreview){sequencePreview=false;for(const obj of instances)obj.visible=true}placing=p.id;setSelected(null);updateCatalog();refreshStepControls();msg("Placement mode · Step "+(currentStep+1)+" · "+p.name+".");};host.appendChild(b)}
 }
 function beamHolePosition(obj,index){
  const def=partMap.get(obj.userData.partId),lx=(index-(def.holes-1)/2)*pitch,ang=obj.userData.rot;
@@ -233,7 +263,7 @@ function rotateSelected(){
  }
  renderInspector();recordHistory("Rotate");msg(group.length>1?"Rotated connected assembly · "+group.length+" parts.":"Rotated selected part by 90°.");
 }
-function duplicateSelected(){if(!selected)return;const d=partMap.get(selected.userData.partId);makeInstance(d,selected.position.x+pitch,selected.position.z,selected.userData.rot);placing=null;updateCatalog();recordHistory("Duplicate");msg("Part duplicated.");}
+function duplicateSelected(){if(!selected)return;const d=partMap.get(selected.userData.partId);makeInstance(d,selected.position.x+pitch,selected.position.z,selected.userData.rot,{step:selected.userData.step});placing=null;updateCatalog();recordHistory("Duplicate");msg("Part duplicated.");}
 function deleteSelected(){if(!selected)return;const id=selected.userData.id;for(let i=connections.length-1;i>=0;i--){const c=connections[i];if(c.from.partId===id||c.to.partId===id)connections.splice(i,1)}const i=instances.indexOf(selected);if(i>=0)instances.splice(i,1);scene.remove(selected);selected=null;renderInspector();recordHistory("Delete");msg("Part removed.");}
 function worldAt(e){
  const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);
@@ -253,7 +283,7 @@ renderer.domElement.addEventListener("pointermove",e=>{
 },true);
 renderer.domElement.addEventListener("pointerleave",()=>{if(!dragState)snapMarker.visible=false;});
 renderer.domElement.addEventListener("pointerdown",e=>{
- if(e.target.closest?.(".toolbar"))return;
+ if(e.target.closest?.(".toolbar")||sequencePreview)return;
  const p=worldAt(e);if(!p)return;const snap=v=>Math.round(v/pitch)*pitch;
  const hitList=raycaster.intersectObjects(instances,true);
  if(placing){
@@ -261,7 +291,7 @@ renderer.domElement.addEventListener("pointerdown",e=>{
   let x=snap(p.x),z=snap(p.z),def=partMap.get(placing),link=null;
   if(def.kind==="pin"){const h=nearestBeamHole(p.x,p.z);if(h){x=h.x;z=h.z;link={targetPartId:h.partId,targetPort:"hole:"+(h.holeIndex+1)};msg("Pin aligned to beam hole "+(h.holeIndex+1)+".");}else msg("Pin added.");}
   else msg(def.name+" added.");
-  makeInstance(def,x,z,0,{connection:link});placing=null;updateCatalog();snapMarker.visible=false;controls.enabled=true;recordHistory("Add "+def.name);return;
+  makeInstance(def,x,z,0,{connection:link,step:currentStep});placing=null;updateCatalog();snapMarker.visible=false;controls.enabled=true;recordHistory("Add "+def.name);return;
  }
  if(hitList.length){
   const root=hitList[0].object.userData.root;if(root){
@@ -289,10 +319,11 @@ function finishPointer(e){
 renderer.domElement.addEventListener("pointerup",finishPointer,true);
 renderer.domElement.addEventListener("pointercancel",finishPointer,true);
 document.querySelector("#undo").onclick=undoBuild;document.querySelector("#redo").onclick=redoBuild;
+document.querySelector("#stepPrev").onclick=()=>moveStep(-1);document.querySelector("#stepNext").onclick=()=>moveStep(1);document.querySelector("#stepPreview").onclick=toggleSequencePreview;
 document.querySelector("#rotate").onclick=rotateSelected;document.querySelector("#duplicate").onclick=duplicateSelected;document.querySelector("#delete").onclick=deleteSelected;
 document.querySelector("#selectTool").onclick=()=>{placing=null;updateCatalog();select(null);msg("Select mode. Choose a part to inspect or a catalog item to place.");};
 document.querySelector("#home").onclick=()=>{camera.position.set(145,145,185);controls.target.set(0,12,0);controls.update()};
-document.querySelector("#clear").onclick=()=>{for(const o of [...instances])scene.remove(o);instances.length=0;connections.length=0;select(null);updateCatalog();recordHistory("Clear build");msg("Build cleared.");};
+document.querySelector("#clear").onclick=()=>{for(const o of [...instances])scene.remove(o);instances.length=0;connections.length=0;currentStep=0;sequencePreview=false;select(null);updateCatalog();refreshStepControls();recordHistory("Clear build");msg("Build cleared.");};
 window.addEventListener("keydown",e=>{
  if(e.target.matches("input"))return;
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="z"){e.preventDefault();e.shiftKey?redoBuild():undoBuild();return}
@@ -354,14 +385,14 @@ document.querySelector("#loadfile").onchange=async e=>{
   assemblyName=data.assembly.name;
   for(const item of data.parts){const def=partMap.get(item.part),pos=item.pose.position,rot=item.pose.rotation;makeInstance(def,pos[0]*pitch,pos[2]*pitch,rot[1],{id:item.id,step:item.step})}
   connections.push(...data.connections.map(link=>structuredClone(link)));
-  placing=null;updateCatalog();recordHistory("Open model");msg("Loaded "+instances.length+" parts and "+connections.length+" connections · "+assemblyName+".");
+  currentStep=data.parts.reduce((max,item)=>Math.max(max,item.step),0);sequencePreview=false;placing=null;updateCatalog();refreshStepControls();recordHistory("Open model");msg("Loaded "+instances.length+" parts and "+connections.length+" connections · "+assemblyName+".");
  }catch(err){msg("Could not open model; current build kept: "+err.message)}
  e.target.value="";
 };
 function seedPlayground(){
  makeInstance(partMap.get("32316.dat"),0,0,0);
  makeInstance(partMap.get("2780.dat"),0,pitch,0);
- select(null);recordHistory("Start build");msg("Sandbox ready.");
+ currentStep=instances.reduce((max,o)=>Math.max(max,o.userData.step),0);select(null);refreshStepControls();recordHistory("Start build");msg("Sandbox ready.");
 }
 function resize(){const r=document.querySelector("#viewport").getBoundingClientRect();camera.aspect=r.width/r.height;camera.updateProjectionMatrix();renderer.setSize(r.width,r.height,false)}
 new ResizeObserver(resize).observe(document.querySelector("#viewport"));resize();updateCatalog();select(null);seedPlayground();
@@ -401,7 +432,7 @@ function initializeVersionCheck(){
  }).catch(err=>{badge.textContent="v"+APP_VERSION+" · update check unavailable";badge.title="Could not check GitHub latest commit: "+err.message});
 }
 function diagnosticsReport(){
- return {application:"Frontier LEGO Engineering Workbench",version:APP_VERSION,page:location.href,buildCommit:(location.pathname.match(/\/([a-f0-9]{40})\/index\.html$/i)||[])[1]||"un-pinned",library:{name:"gkjohnson/ldraw-parts-library",commit:LDRAW_SHA,state:window.ldrawState||"loading",error:window.ldrawError||null},model:{parts:instances.length,connections:connections.length,selected:selected?.userData.id||null,placing,history:{entries:history.length,cursor:historyCursor,canUndo:historyCursor>0,canRedo:historyCursor>=0&&historyCursor<history.length-1}},viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio},recentErrors};
+ return {application:"Frontier LEGO Engineering Workbench",version:APP_VERSION,page:location.href,buildCommit:(location.pathname.match(/\/([a-f0-9]{40})\/index\.html$/i)||[])[1]||"un-pinned",library:{name:"gkjohnson/ldraw-parts-library",commit:LDRAW_SHA,state:window.ldrawState||"loading",error:window.ldrawError||null},model:{parts:instances.length,connections:connections.length,selected:selected?.userData.id||null,placing,currentStep,sequencePreview,previewStepIndex,history:{entries:history.length,cursor:historyCursor,canUndo:historyCursor>0,canRedo:historyCursor>=0&&historyCursor<history.length-1}},viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio},recentErrors};
 }
 function initializeDiagnostics(){
  const d=document.querySelector("#diagDialog"),ta=document.querySelector("#diagText"),refresh=()=>ta.value=JSON.stringify(diagnosticsReport(),null,2);
