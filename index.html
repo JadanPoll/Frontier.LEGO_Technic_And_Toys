@@ -43,7 +43,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 <body>
 <header>
   <div class="logo">L</div><div class="title">LEGO Engineering · Workbench</div>
-  <span class="tag">A · Compose</span><span id="version" class="tag">v0.5 · checking main…</span>
+  <span class="tag">A · Compose</span><span id="version" class="tag">v0.6 · checking main…</span>
   <div class="spacer"></div>
   <button id="save" class="topbutton">Save model</button><button id="load" class="topbutton">Open</button><button id="diagnostics" class="topbutton">Diagnostics</button><input id="loadfile" type="file" accept=".json,application/json">
 </header>
@@ -58,7 +58,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
     <div id="viewport"></div>
     <div class="toolbar">
       <button id="selectTool" class="active">Select</button>
-      <button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button>
+      <button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button><button id="stepPrev" title="Previous build step">Step −</button><span id="stepLabel" class="step-label">Step 1 · 0 parts</span><button id="stepNext" title="Advance to the next build step">Step +</button>
       <button id="rotate">Rotate 90°</button>
       <button id="duplicate">Duplicate</button>
       <button id="delete">Delete</button>
@@ -88,7 +88,7 @@ const parts=[
  {id:"3705.dat",name:"Cross axle · 4L",desc:"LDraw part 3705",color:0x303944,kind:"axle"}
 ];
 const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connections=[];
-let selected=null, placing=null, nextInstanceId=1, assemblyName="Untitled build", dragState=null, snapMarker=null;
+let selected=null, placing=null, nextInstanceId=1, currentStep=0, assemblyName="Untitled build", dragState=null, snapMarker=null;
 const scene=new THREE.Scene();scene.background=new THREE.Color("#f4f7f9");
 const camera=new THREE.PerspectiveCamera(42,1,.1,2000);camera.position.set(145,145,185);camera.up.set(0,1,0);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
