@@ -43,7 +43,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 <body>
 <header>
   <div class="logo">L</div><div class="title">LEGO Engineering · Workbench</div>
-  <span class="tag">A · Compose</span><span id="version" class="tag">v0.7 · checking main…</span>
+  <span class="tag">A · Compose</span><span id="version" class="tag">v0.8 · checking main…</span>
   <div class="spacer"></div>
   <button id="save" class="topbutton">Save model</button><button id="load" class="topbutton">Open</button><button id="diagnostics" class="topbutton">Diagnostics</button><input id="loadfile" type="file" accept=".json,application/json">
 </header>
@@ -60,7 +60,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
       <button id="selectTool" class="active">Select</button>
       <button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button>
       <button id="stepPrev" title="Previous build step">Step ‹</button><span id="stepLabel" class="step-label">Step 1</span><button id="stepNext" title="Next build step">Step ›</button><button id="stepPreview">Preview</button>
-      <button id="rotate">Rotate 90°</button>
+      <select id="workPlane" aria-label="Work plane"><option value="XZ">XZ plane</option><option value="XY">XY plane</option><option value="YZ">YZ plane</option></select><select id="rotateAxis" aria-label="Rotation axis"><option value="y">Y axis</option><option value="x">X axis</option><option value="z">Z axis</option></select><button id="rotate">Rotate 90°</button>
       <button id="duplicate">Duplicate</button>
       <button id="delete">Delete</button>
       <button id="home">Reset view</button>
@@ -78,7 +78,7 @@ import * as THREE from "three";
 import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/controls/OrbitControls.js";
 import { LDrawLoader } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/loaders/LDrawLoader.js";
 import { LDrawConditionalLineMaterial } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/materials/LDrawConditionalLineMaterial.js";
-const APP_VERSION="0.7.0";
+const APP_VERSION="0.8.0";
 const LDRAW_SHA="1f24cac1821b9a86a5a84cd3a40291aad24679b3";
 const LDRAW_ROOT="https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/"+LDRAW_SHA+"/complete/ldraw/";
 
@@ -89,7 +89,7 @@ const parts=[
  {id:"3705.dat",name:"Cross axle · 4L",desc:"LDraw part 3705",color:0x303944,kind:"axle"}
 ];
 const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connections=[];
-let selected=null, placing=null, nextInstanceId=1, currentStep=0, sequencePreview=false, previewStepIndex=0, assemblyName="Untitled build", dragState=null, snapMarker=null;
+let selected=null, placing=null, nextInstanceId=1, currentStep=0, sequencePreview=false, previewStepIndex=0, workPlane="XZ", assemblyName="Untitled build", dragState=null, snapMarker=null;
 const scene=new THREE.Scene();scene.background=new THREE.Color("#f4f7f9");
 const camera=new THREE.PerspectiveCamera(42,1,.1,2000);camera.position.set(145,145,185);camera.up.set(0,1,0);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -122,16 +122,17 @@ function createMesh(def){
  else if(def.kind==="pin"){geometry=new THREE.CylinderGeometry(4.1,4.1,20,16);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.45})}
  else {geometry=crossGeometry();material=new THREE.MeshStandardMaterial({color:def.color,roughness:.4})}
  const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=true;mesh.receiveShadow=true;
- if(def.kind==="beam"){mesh.rotation.x=Math.PI/2;mesh.position.y=0}
- if(def.kind==="axle"){mesh.rotation.x=Math.PI/2;mesh.position.y=-12}
+ if(def.kind==="beam"){mesh.rotation.x=Math.PI/2;mesh.position.y=3.5}
+ if(def.kind==="axle"){mesh.rotation.x=Math.PI/2;mesh.position.y=19.5}
  if(def.kind==="pin"){mesh.position.y=0}
  return mesh
 }
 function makeInstance(def,x,z,rot=0,opts={}){
  const root=new THREE.Group(),id=opts.id||"part-"+nextInstanceId++;
  if(opts.id){const n=Number(String(opts.id).replace("part-",""));if(Number.isFinite(n))nextInstanceId=Math.max(nextInstanceId,n+1)}
- root.userData={id,partId:def.id,rot,step:Number.isInteger(opts.step)?opts.step:instances.length};
- const body=createMesh(def);body.userData.schematic=true;root.add(body);root.position.set(x,0,z);root.rotation.y=rot;attachLDrawPart(root,def);
+ const angles=Array.isArray(opts.rotation)?opts.rotation:[opts.rotX||0,rot,opts.rotZ||0];
+ root.userData={id,partId:def.id,rot:angles[1],rotX:angles[0],rotZ:angles[2],step:Number.isInteger(opts.step)?opts.step:instances.length};
+ const body=createMesh(def);body.userData.schematic=true;root.add(body);root.position.set(x,opts.y||0,z);root.rotation.order="XYZ";root.rotation.set(angles[0],angles[1],angles[2]);attachLDrawPart(root,def);
  root.traverse(o=>{if(o.isMesh)o.userData.root=root});
  scene.add(root);instances.push(root);
  if(opts.connection)connections.push({id:"connection-"+root.userData.id,type:"pin-through-hole",from:{partId:root.userData.id,port:"shaft"},to:{partId:opts.connection.targetPartId,port:opts.connection.targetPort},mobility:"fixed"});
@@ -219,24 +220,32 @@ function updateCatalog(){
  for(const p of parts){const b=document.createElement("button");b.className="part"+(placing===p.id?" selected":"");b.dataset.id=p.id;b.innerHTML='<svg viewBox="0 0 50 38"><rect x="4" y="10" width="42" height="18" rx="4" fill="#'+p.color.toString(16).padStart(6,"0")+'"/>'+(p.holes?Array.from({length:p.holes},(_,i)=>'<circle cx="'+(9+i*(32/(p.holes-1||1)))+'" cy="19" r="3.2" fill="#edf1f5"/>').join(""):"")+'</svg><span><strong>'+p.name+'</strong><small>'+p.desc+'</small></span>';b.onclick=()=>{if(sequencePreview){sequencePreview=false;for(const obj of instances)obj.visible=true}placing=p.id;setSelected(null);updateCatalog();refreshStepControls();msg("Placement mode · Step "+(currentStep+1)+" · "+p.name+".");};host.appendChild(b)}
 }
 function beamHolePosition(obj,index){
- const def=partMap.get(obj.userData.partId),lx=(index-(def.holes-1)/2)*pitch,ang=obj.userData.rot;
- return {x:obj.position.x+lx*Math.cos(ang),z:obj.position.z-lx*Math.sin(ang)};
+ const def=partMap.get(obj.userData.partId),lx=(index-(def.holes-1)/2)*pitch;
+ return new THREE.Vector3(lx,0,0).applyQuaternion(obj.quaternion).add(obj.position);
 }
-function nearestBeamHole(x,z){
- let best=null,dist=Infinity;
+function beamHoleAxis(obj){return new THREE.Vector3(0,1,0).applyQuaternion(obj.quaternion).normalize();}
+function alignPinToHole(pin,hole){
+ const beam=instances.find(o=>o.userData.id===hole.partId);if(!beam)return;
+ const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),beamHoleAxis(beam));
+ pin.rotation.order="XYZ";pin.quaternion.copy(q);pin.userData.rot=pin.rotation.y;pin.userData.rotX=pin.rotation.x;pin.userData.rotZ=pin.rotation.z;
+ pin.position.set(hole.x,hole.y,hole.z);
+}
+function nearestBeamHole(x,y,z){
+ let best=null,dist=Infinity;const point=new THREE.Vector3(x,y,z);
  for(const obj of instances){const d=partMap.get(obj.userData.partId);if(d.kind!=="beam")continue;
  for(let i=0;i<d.holes;i++){
   const port="hole:"+(i+1);if(connections.some(c=>c.to.partId===obj.userData.id&&c.to.port===port))continue;
-  const h=beamHolePosition(obj,i),dd=Math.hypot(x-h.x,z-h.z);
-  if(dd<dist){dist=dd;best={...h,distance:dd,partId:obj.userData.id,holeIndex:i}}
+  const p=beamHolePosition(obj,i),dd=point.distanceTo(p);
+  if(dd<dist){dist=dd;best={x:p.x,y:p.y,z:p.z,distance:dd,partId:obj.userData.id,holeIndex:i}}
  }}
  return dist<9?best:null
 }
 function previewHole(point){
  const previewId=placing||(dragState&&!connections.some(c=>c.from.partId===dragState.root.userData.id||c.to.partId===dragState.root.userData.id)?dragState.root.userData.partId:null);
  if(!previewId||partMap.get(previewId)?.kind!=="pin"||!point){snapMarker.visible=false;return}
- const h=nearestBeamHole(point.x,point.z);if(!h){snapMarker.visible=false;return}
- snapMarker.position.set(h.x,4.3,h.z);snapMarker.visible=true;
+ const h=nearestBeamHole(point.x,point.y,point.z);if(!h){snapMarker.visible=false;return}
+ const beam=instances.find(o=>o.userData.id===h.partId);snapMarker.position.set(h.x,h.y,h.z);
+ snapMarker.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),beamHoleAxis(beam));snapMarker.visible=true;
 }
 function connectedComponent(root){
  const byId=new Map(instances.map(o=>[o.userData.id,o])),group=[root],seen=new Set([root.userData.id]);
