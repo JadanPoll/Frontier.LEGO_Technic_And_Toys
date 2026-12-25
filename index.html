@@ -211,7 +211,7 @@ function renderInspector(){
   const isFrom=c.from.partId===selected.userData.id,otherId=isFrom?c.to.partId:c.from.partId,other=instances.find(o=>o.userData.id===otherId),otherDef=other&&partMap.get(other.userData.partId);
   return isFrom?"Friction pin shaft → "+(otherDef?.name||"part")+" "+c.to.port:(otherDef?.name||"part")+" shaft → "+c.to.port;
  }).join("<br>"):"None";
- inspector.innerHTML='<div class="field"><label>PART</label><strong>'+def.name+'</strong></div><div class="field"><label>POSITION · GRID UNITS</label><div>'+Math.round(selected.position.x/pitch)+', '+Math.round(selected.position.z/pitch)+'</div></div><div class="field"><label>ROTATION</label><div>'+Math.round(THREE.MathUtils.radToDeg(selected.userData.rot))+'°</div></div><div class="field"><label>CONNECTIONS</label><div>'+linkedHtml+'</div></div><div class="actions"><button data-move="0,-1">↑ Move</button><button data-move="0,1">↓ Move</button><button data-move="-1,0">← Move</button><button data-move="1,0">→ Move</button><button id="insRotate">Rotate</button><button id="insDuplicate">Duplicate</button><button id="insDelete">Delete</button></div><div class="stats"><span>Parts in model</span><b>'+instances.length+'</b><span>Connections</span><b>'+connections.length+'</b><span>Model format</span><b>LBL 0.1</b></div>';
+ inspector.innerHTML='<div class="field"><label>PART</label><strong>'+def.name+'</strong></div><div class="field"><label>POSITION · GRID UNITS</label><div>'+Math.round(selected.position.x/pitch)+', '+Math.round(selected.position.y/pitch)+', '+Math.round(selected.position.z/pitch)+'</div></div><div class="field"><label>ROTATION · XYZ</label><div>'+[selected.userData.rotX,selected.userData.rot,selected.userData.rotZ].map(a=>Math.round(THREE.MathUtils.radToDeg(a))+"°").join(" · ")+'</div></div><div class="field"><label>CONNECTIONS</label><div>'+linkedHtml+'</div></div><div class="actions"><button data-move="0,-1">↑ Move</button><button data-move="0,1">↓ Move</button><button data-move="-1,0">← Move</button><button data-move="1,0">→ Move</button><button id="insRotate">Rotate</button><button id="insDuplicate">Duplicate</button><button id="insDelete">Delete</button></div><div class="stats"><span>Parts in model</span><b>'+instances.length+'</b><span>Connections</span><b>'+connections.length+'</b><span>Model format</span><b>LBL 0.1</b></div>';
  inspector.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const [x,z]=b.dataset.move.split(",").map(Number);moveSelected(x,z)});
  inspector.querySelector("#insRotate").onclick=rotateSelected;inspector.querySelector("#insDuplicate").onclick=duplicateSelected;inspector.querySelector("#insDelete").onclick=deleteSelected;
 }
@@ -359,7 +359,7 @@ window.addEventListener("keydown",e=>{
  if(selected&&moves[e.key]){e.preventDefault();const [x,z]=moves[e.key];moveSelected(x,z)}
 });
 document.querySelector("#save").onclick=()=>{
- const data={language:"frontier.lego.build",version:"0.1",assembly:{id:"main",name:assemblyName,coordinateUnit:"stud"},parts:instances.map(o=>({id:o.userData.id,part:o.userData.partId,assemblyId:"main",step:o.userData.step,pose:{position:[o.position.x/pitch,0,o.position.z/pitch],rotation:[0,o.userData.rot,0]}})),connections,steps:[...new Set(instances.map(o=>o.userData.step))].sort((a,b)=>a-b).map(step=>({id:"step-"+(step+1),index:step,adds:instances.filter(o=>o.userData.step===step).map(o=>o.userData.id)}))};
+ const data={language:"frontier.lego.build",version:"0.1",assembly:{id:"main",name:assemblyName,coordinateUnit:"stud"},parts:instances.map(o=>({id:o.userData.id,part:o.userData.partId,assemblyId:"main",step:o.userData.step,pose:{position:[o.position.x/pitch,o.position.y/pitch,o.position.z/pitch],rotation:[o.userData.rotX,o.userData.rot,o.userData.rotZ]}})),connections,steps:[...new Set(instances.map(o=>o.userData.step))].sort((a,b)=>a-b).map(step=>({id:"step-"+(step+1),index:step,adds:instances.filter(o=>o.userData.step===step).map(o=>o.userData.id)}))};
  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="lego-build.lbl.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);msg("Saved LEGO Build Language 0.1.");
 };
 document.querySelector("#load").onclick=()=>document.querySelector("#loadfile").click();
@@ -375,7 +375,7 @@ function validateBuild(data){
   if(!Number.isInteger(item.step)||item.step<0)throw Error("Part "+item.id+" has an invalid build step.");
   const position=item.pose?.position,rotation=item.pose?.rotation;
   if(!Array.isArray(position)||position.length!==3||!position.every(Number.isFinite)||!Array.isArray(rotation)||rotation.length!==3||!rotation.every(Number.isFinite))throw Error("Part "+item.id+" has an invalid 3D pose.");
-  if(Math.abs(position[1])>1e-6||Math.abs(rotation[0])>1e-6||Math.abs(rotation[2])>1e-6)throw Error("Part "+item.id+" uses a 3D pose this workbench cannot yet display without changing it.");
+  if(rotation.some(a=>Math.abs(a/(Math.PI/2)-Math.round(a/(Math.PI/2)))>1e-5))throw Error("Part "+item.id+" uses a rotation outside this workbench’s 90° turn increments.");
   byId.set(item.id,item);
  }
  const stepByIndex=new Map(),added=new Set();
@@ -396,9 +396,10 @@ function validateBuild(data){
   const pinDef=partMap.get(pin.part),beamDef=partMap.get(beam.part),hole=Number(holeMatch[1])-1;
   if(pinDef.kind!=="pin"||beamDef.kind!=="beam"||hole<0||hole>=beamDef.holes)throw Error("A pin connection refers to an incompatible part or beam hole.");
   const key=beam.id+":"+hole;if(occupied.has(key))throw Error("More than one pin is connected to the same beam hole.");occupied.add(key);
-  const angle=beam.pose.rotation[1],localX=hole-(beamDef.holes-1)/2;
-  const expectedX=beam.pose.position[0]+localX*Math.cos(angle),expectedZ=beam.pose.position[2]-localX*Math.sin(angle);
-  if(Math.hypot(pin.pose.position[0]-expectedX,pin.pose.position[2]-expectedZ)>.01)throw Error("A pin connection does not align with its beam hole.");
+  const beamRotation=new THREE.Euler(...beam.pose.rotation,"XYZ"),pinRotation=new THREE.Euler(...pin.pose.rotation,"XYZ"),localX=hole-(beamDef.holes-1)/2;
+  const expected=new THREE.Vector3(localX,0,0).applyEuler(beamRotation).add(new THREE.Vector3(...beam.pose.position));
+  const pinAxis=new THREE.Vector3(0,1,0).applyEuler(pinRotation),holeAxis=new THREE.Vector3(0,1,0).applyEuler(beamRotation);
+  if(new THREE.Vector3(...pin.pose.position).distanceTo(expected)>.01||Math.abs(pinAxis.dot(holeAxis))<.999)throw Error("A pin connection does not align with its beam hole and axis.");
  }
  return data;
 }
@@ -408,7 +409,7 @@ document.querySelector("#loadfile").onchange=async e=>{
   const data=validateBuild(JSON.parse(await file.text()));
   for(const o of [...instances])scene.remove(o);instances.length=0;connections.length=0;
   assemblyName=data.assembly.name;
-  for(const item of data.parts){const def=partMap.get(item.part),pos=item.pose.position,rot=item.pose.rotation;makeInstance(def,pos[0]*pitch,pos[2]*pitch,rot[1],{id:item.id,step:item.step})}
+  for(const item of data.parts){const def=partMap.get(item.part),pos=item.pose.position,rot=item.pose.rotation;makeInstance(def,pos[0]*pitch,pos[2]*pitch,rot[1],{id:item.id,step:item.step,y:pos[1]*pitch,rotation:rot})}
   connections.push(...data.connections.map(link=>structuredClone(link)));
   currentStep=data.parts.reduce((max,item)=>Math.max(max,item.step),0);sequencePreview=false;placing=null;updateCatalog();refreshStepControls();recordHistory("Open model");msg("Loaded "+instances.length+" parts and "+connections.length+" connections · "+assemblyName+".");
  }catch(err){msg("Could not open model; current build kept: "+err.message)}
