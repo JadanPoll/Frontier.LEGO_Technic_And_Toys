@@ -186,7 +186,7 @@ function recordHistory(label){
  if(historyCursor>=0&&history[historyCursor].encoded===encoded){renderHistoryControls();return}
  history.splice(historyCursor+1);history.push({label,state,encoded});historyCursor=history.length-1;
  if(history.length>HISTORY_LIMIT){history.shift();historyCursor--}
- renderHistoryControls();
+ renderHistoryControls();refreshStepControls();
 }
 function restoreHistory(index){
  const entry=history[index];if(!entry)return;
