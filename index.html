@@ -93,7 +93,7 @@ const parts=[
 ];
 const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connections=[];
 const connectors=createConnectorSystem({THREE,pitch,partMap,instances,connections});
-const buildLanguage=createBuildLanguage({partMap,connectors});
+const buildLanguage=createBuildLanguage({partMap,connectors,pitch});
 let selected=null, placing=null, nextInstanceId=1, currentStep=0, sequencePreview=false, previewStepIndex=0, workPlane="XZ", assemblyName="Untitled build", dragState=null, snapMarker=null;
 const scene=new THREE.Scene();scene.background=new THREE.Color("#f4f7f9");
 const camera=new THREE.PerspectiveCamera(42,1,.1,2000);camera.position.set(145,145,185);camera.up.set(0,1,0);
@@ -186,7 +186,7 @@ function restoreModel(state){
  for(const item of state.parts)makeInstance(partMap.get(item.part),item.x,item.z,item.rot,{id:item.id,step:item.step,y:item.y||0,rotX:item.rotX||0,rotZ:item.rotZ||0});
  connections.push(...state.connections.map(c=>structuredClone(c)));
  select(instances.find(o=>o.userData.id===state.selectedId)||null);
- placing=null;dragState=null;snapMarker.visible=false;updateCatalog();refreshStepControls();
+ placing=null;dragState=null;snapMarker.visible=false;updateCatalog();
 }
 function renderHistoryControls(state=history.state()){
  const undo=document.querySelector("#undo"),redo=document.querySelector("#redo");
