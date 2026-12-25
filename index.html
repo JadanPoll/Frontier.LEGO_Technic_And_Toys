@@ -58,7 +58,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
     <div id="viewport"></div>
     <div class="toolbar">
       <button id="selectTool" class="active">Select</button>
-      <button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button><button id="stepPrev" title="Previous build step">Step −</button><span id="stepLabel" class="step-label">Step 1 · 0 parts</span><button id="stepNext" title="Advance to the next build step">Step +</button>
+      <button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button>
       <button id="rotate">Rotate 90°</button>
       <button id="duplicate">Duplicate</button>
       <button id="delete">Delete</button>
@@ -88,7 +88,7 @@ const parts=[
  {id:"3705.dat",name:"Cross axle · 4L",desc:"LDraw part 3705",color:0x303944,kind:"axle"}
 ];
 const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connections=[];
-let selected=null, placing=null, nextInstanceId=1, currentStep=0, assemblyName="Untitled build", dragState=null, snapMarker=null;
+let selected=null, placing=null, nextInstanceId=1, assemblyName="Untitled build", dragState=null, snapMarker=null;
 const scene=new THREE.Scene();scene.background=new THREE.Color("#f4f7f9");
 const camera=new THREE.PerspectiveCamera(42,1,.1,2000);camera.position.set(145,145,185);camera.up.set(0,1,0);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -142,12 +142,7 @@ function setSelected(root){
 }
 function select(root){setSelected(root)}
 const history=[],HISTORY_LIMIT=80;let historyCursor=-1,historyReplay=false;
-function refreshStepControls(){
- const label=document.querySelector("#stepLabel"),count=instances.filter(o=>o.userData.step===currentStep).length;
- label.textContent="Step "+(currentStep+1)+" · "+count+" part"+(count===1?"":"s");
- document.querySelector("#stepPrev").disabled=currentStep===0;
-}
-function changeStep(delta){currentStep=Math.max(0,currentStep+delta);refreshStepControls();msg("Build step "+(currentStep+1)+" selected.");}
+
 function snapshotModel(){return {assemblyName,parts:instances.map(o=>({id:o.userData.id,part:o.userData.partId,step:o.userData.step,x:o.position.x,z:o.position.z,rot:o.userData.rot})),connections:connections.map(c=>structuredClone(c)),selectedId:selected?.userData.id||null};}
 function renderHistoryControls(){
  const undo=document.querySelector("#undo"),redo=document.querySelector("#redo");
