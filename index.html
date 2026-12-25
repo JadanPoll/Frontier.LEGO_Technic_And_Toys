@@ -73,7 +73,12 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 </main>
 <script type="module">
 import * as THREE from "three";
-import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/controls/OrbitControls.js";\nimport { LDrawLoader } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/loaders/LDrawLoader.js";\nimport { LDrawConditionalLineMaterial } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/materials/LDrawConditionalLineMaterial.js";\nconst APP_VERSION="0.3.0";\nconst LDRAW_SHA="1f24cac1821b9a86a5a84cd3a40291aad24679b3";\nconst LDRAW_ROOT="https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/"+LDRAW_SHA+"/complete/ldraw/";
+import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/controls/OrbitControls.js";
+import { LDrawLoader } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/loaders/LDrawLoader.js";
+import { LDrawConditionalLineMaterial } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/materials/LDrawConditionalLineMaterial.js";
+const APP_VERSION="0.3.0";
+const LDRAW_SHA="1f24cac1821b9a86a5a84cd3a40291aad24679b3";
+const LDRAW_ROOT="https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/"+LDRAW_SHA+"/complete/ldraw/";
 
 const parts=[
  {id:"32523.dat",name:"Technic beam · 3L",desc:"LDraw part 32523",holes:3,color:0x1670d2,kind:"beam"},
@@ -94,7 +99,8 @@ const grid=new THREE.GridHelper(440,20,0xb5c2ce,0xdde4e9);grid.position.y=-.15;s
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),new THREE.MeshBasicMaterial({color:0xf4f7f9,transparent:true,opacity:.02}));floor.rotation.x=-Math.PI/2;floor.position.y=-.4;floor.name="floor";scene.add(floor);
 const axes=new THREE.AxesHelper(45);axes.position.set(-88,.1,-88);scene.add(axes);
 const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
-const statusEl=document.querySelector("#status"), inspector=document.querySelector("#inspector"), libraryStatus=document.querySelector("#libraryStatus");\nconst recentErrors=[];window.addEventListener("error",e=>{recentErrors.push({type:"error",message:e.message,at:new Date().toISOString()});if(recentErrors.length>20)recentErrors.shift()});window.addEventListener("unhandledrejection",e=>{recentErrors.push({type:"rejection",message:String(e.reason),at:new Date().toISOString()});if(recentErrors.length>20)recentErrors.shift()});
+const statusEl=document.querySelector("#status"), inspector=document.querySelector("#inspector"), libraryStatus=document.querySelector("#libraryStatus");
+const recentErrors=[];window.addEventListener("error",e=>{recentErrors.push({type:"error",message:e.message,at:new Date().toISOString()});if(recentErrors.length>20)recentErrors.shift()});window.addEventListener("unhandledrejection",e=>{recentErrors.push({type:"rejection",message:String(e.reason),at:new Date().toISOString()});if(recentErrors.length>20)recentErrors.shift()});
 function msg(s){statusEl.textContent=s}
 function beamGeometry(n){
  const len=(n-1)*pitch+16,w=16,r=5.6,s=new THREE.Shape();
@@ -122,7 +128,7 @@ function makeInstance(def,x,z,rot=0,opts={}){
  const root=new THREE.Group(),id=opts.id||"part-"+nextInstanceId++;
  if(opts.id){const n=Number(String(opts.id).replace("part-",""));if(Number.isFinite(n))nextInstanceId=Math.max(nextInstanceId,n+1)}
  root.userData={id,partId:def.id,rot,step:Number.isInteger(opts.step)?opts.step:instances.length};
- const body=createMesh(def);root.add(body);root.position.set(x,0,z);root.rotation.y=rot;attachLDrawPart(root,def);
+ const body=createMesh(def);body.userData.schematic=true;root.add(body);root.position.set(x,0,z);root.rotation.y=rot;attachLDrawPart(root,def);
  root.traverse(o=>{if(o.isMesh)o.userData.root=root});
  scene.add(root);instances.push(root);
  if(opts.connection)connections.push({id:"connection-"+root.userData.id,type:"pin-through-hole",from:{partId:root.userData.id,port:"shaft"},to:{partId:opts.connection.targetPartId,port:opts.connection.targetPort},mobility:"fixed"});
@@ -196,7 +202,8 @@ document.querySelector("#loadfile").onchange=async e=>{
  placing=null;updateCatalog();msg("Loaded "+instances.length+" parts and "+connections.length+" connections.");}catch(err){msg("Could not open model: "+err.message)}e.target.value="";
 };
 function resize(){const r=document.querySelector("#viewport").getBoundingClientRect();camera.aspect=r.width/r.height;camera.updateProjectionMatrix();renderer.setSize(r.width,r.height,false)}
-new ResizeObserver(resize).observe(document.querySelector("#viewport"));resize();updateCatalog();select(null);\ninitializeLDraw();initializeVersionCheck();initializeDiagnostics();
+new ResizeObserver(resize).observe(document.querySelector("#viewport"));resize();updateCatalog();select(null);
+initializeLDraw();initializeVersionCheck();initializeDiagnostics();
 
 async function initializeLDraw(){
  const loader=new LDrawLoader();loader.setPartsLibraryPath(LDRAW_ROOT);loader.setConditionalLineMaterial(LDrawConditionalLineMaterial);
@@ -220,7 +227,7 @@ function installLDraw(root,template){
  const old=root.children.find(o=>o.userData.schematic);if(old){root.remove(old);old.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&!Array.isArray(o.material))o.material.dispose()})}
  const visual=template.clone(true);
  // LDraw's X/Y/Z basis maps to workbench Y/Z/X; 20 LDU hole pitch maps to 22 workbench units.
- const basis=new THREE.Matrix4().set(0,0,1,0, 1,0,0,0, 0,1,0,0, 0,0,0,1);visual.applyMatrix4(basis);visual.scale.setScalar(1.1);visual.userData.ldraw=true;root.add(visual);root.userData.ldrawLoading=false;
+ const basis=new THREE.Matrix4().set(0,0,1,0, 1,0,0,0, 0,1,0,0, 0,0,0,1);visual.applyMatrix4(basis);visual.scale.setScalar(1.1);visual.userData.ldraw=true;visual.traverse(o=>{if(o.isMesh)o.userData.root=root});root.add(visual);root.userData.ldrawLoading=false;
 }
 function initializeVersionCheck(){
  const badge=document.querySelector("#version");badge.textContent="v"+APP_VERSION+" · checking latest…";
@@ -240,7 +247,8 @@ function initializeDiagnostics(){
  document.querySelector("#diagRefresh").onclick=refresh;document.querySelector("#diagClose").onclick=()=>d.close();
  document.querySelector("#diagCopy").onclick=async()=>{refresh();try{await navigator.clipboard.writeText(ta.value);msg("Diagnostics copied.");}catch{ta.focus();ta.select();document.execCommand("copy");msg("Diagnostics selected for copying.");}};
 }
-\nfunction animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
+
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
 </script>
 </body>
 </html>
