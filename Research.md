@@ -202,9 +202,11 @@ Success for A means a user can place a few real categories of part, make a simpl
 
 ### First prototype status
 
-The initial A slice is in [index.html](index.html) on branch `cad-parts-workbench`. It has a browser parts tray, a rotatable 3D workbench, placement, selection, movement, duplication, deletion, and JSON save/open. The starter beam, pin, and axle shapes are schematic; connector snapping is only a pin-to-beam-hole placement aid. It does not yet use the official/community LDraw geometry library or guarantee a mechanically valid connection.
+The A slice is committed directly to main in [index.html](index.html). It has a browser parts tray, a rotatable 3D workbench, placement, selection, movement, duplication, deletion, and save/open in LEGO Build Language (LBL) 0.1. The starter beam, pin, and axle shapes are schematic; pin placement can record a typed pin-through-hole relation, but the app does not yet validate every physical connector or preserve the relation through group transforms. It does not yet use the LDraw geometry library.
 
-This is deliberate as a first interaction slice, not a decision to invent a new CAD ecosystem. The next architectural decision is whether to evolve this original workbench around LDraw data or adopt/fork a suitable existing builder. [Brick Lab Local](https://github.com/Pierson38/brick-lab-ldraw) is the closest browser-based reference and has an MIT code license, while the LDraw parts library and model files carry their own terms. Before copying or importing code, inspect the exact dependency boundaries and preserve their required notices.
+The first LBL schema and a pinned-beam example are in [build-language](build-language/README.md). The current format records part identity, pose in stud units, assembly membership, step membership, typed connection endpoints, and ordered steps. Moving or rotating a connected part drops its old connection so the file does not retain stale relation metadata. Reusable grammar rules, nested subassemblies, richer connection constraints, provenance, and confidence remain later versions.
+
+This is a first interaction and data-model slice, not a decision to invent a new CAD ecosystem. [Brick Lab Local](https://github.com/Pierson38/brick-lab-ldraw) remains the closest browser-based reference and has an MIT code license, while the LDraw parts library and model files carry their own terms. Before copying or importing code, inspect the exact dependency boundaries and preserve their required notices.
 
 
 ## Ambition C refinement: learn a construction grammar from manuals
