@@ -9,7 +9,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.4 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 header{height:58px;display:flex;align-items:center;gap:14px;padding:0 18px;background:#fff;border-bottom:1px solid var(--line)}
 .logo{width:28px;height:28px;border-radius:8px;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:800}
-.title{font-size:15px;font-weight:750}.tag{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:3px 7px;border-radius:99px}
+.title{font-size:15px;font-weight:750}.tag{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:3px 7px;border-radius:99px}.release-badge{display:inline-flex;align-items:center;min-height:30px;padding:5px 10px;border-radius:999px;background:#17243a;color:#fff;border-color:#17243a;font-size:12px;font-weight:750;letter-spacing:.01em;text-decoration:none;white-space:nowrap}.release-badge[data-state="current"]{background:#1267d6;border-color:#1267d6}.release-badge[data-state="offline"]{background:#566474;border-color:#566474}
 .spacer{flex:1}.topbutton,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:white;padding:8px 11px;cursor:pointer}.topbutton:hover,button:hover{border-color:#9aabba;background:#f8fafb}button.primary{background:var(--blue);border-color:var(--blue);color:white;font-weight:650}.topbutton:active,button:active{transform:translateY(1px)}
 main{display:grid;grid-template-columns:250px minmax(320px,1fr) 250px;height:calc(100dvh - 58px);min-height:480px}
 aside{background:var(--panel);overflow:auto}.left{border-right:1px solid var(--line);padding:16px 13px}.right{border-left:1px solid var(--line);padding:16px}
@@ -34,7 +34,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 .footer{display:flex;gap:6px;margin-top:18px}.footer button{flex:1;font-size:11px}
 #loadfile{display:none}
 @media(max-width:850px){main{grid-template-columns:205px minmax(280px,1fr)}.right{display:none}}
-@media(max-width:560px){header{height:52px;padding:0 10px}.tag{display:none}.topbutton{font-size:11px;padding:7px}.title{font-size:13px}main{height:calc(100dvh - 52px);grid-template-columns:132px minmax(0,1fr)}.left{padding:12px 7px}.part{grid-template-columns:1fr;text-align:center;gap:4px;padding:6px}.part.selected{padding:5px}.part svg{margin:auto}.part strong{font-size:10px}.part small{font-size:9px}.toolbar{top:auto;bottom:44px;max-width:calc(100% - 12px);overflow:auto;left:6px;right:6px;transform:none;justify-content:center}.toolbar button,.toolbar select{font-size:10px;padding:7px}.toolbar select{min-height:34px;border:1px solid var(--line);border-radius:7px;background:#fff}.step-label{white-space:nowrap;font-size:10px;color:var(--muted)}.status{top:8px;left:8px;max-width:155px;font-size:10px}.canvasnote{bottom:8px;left:7px;font-size:9px}.hint{font-size:10px}}
+@media(max-width:560px){header{height:52px;padding:0 10px}.tag:not(.release-badge){display:none}.release-badge{font-size:11px;min-height:28px;padding:4px 7px}.topbutton{font-size:11px;padding:7px}.title{font-size:13px}main{height:calc(100dvh - 52px);grid-template-columns:132px minmax(0,1fr)}.left{padding:12px 7px}.part{grid-template-columns:1fr;text-align:center;gap:4px;padding:6px}.part.selected{padding:5px}.part svg{margin:auto}.part strong{font-size:10px}.part small{font-size:9px}.toolbar{top:auto;bottom:44px;max-width:calc(100% - 12px);overflow:auto;left:6px;right:6px;transform:none;justify-content:center}.toolbar button,.toolbar select{font-size:10px;padding:7px}.toolbar select{min-height:34px;border:1px solid var(--line);border-radius:7px;background:#fff}.step-label{white-space:nowrap;font-size:10px;color:var(--muted)}.status{top:8px;left:8px;max-width:155px;font-size:10px}.canvasnote{bottom:8px;left:7px;font-size:9px}.hint{font-size:10px}}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js"}}
@@ -43,7 +43,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 <body>
 <header>
   <div class="logo">L</div><div class="title">LEGO Engineering · Workbench</div>
-  <span class="tag">A · Compose</span><span id="version" class="tag">v0.8 · checking main…</span>
+  <span class="tag">A · Compose</span><a id="version" class="tag release-badge" href="https://github.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/commits/main" aria-live="polite">v0.8.1 · checking</a>
   <div class="spacer"></div>
   <button id="save" class="topbutton">Save model</button><button id="load" class="topbutton">Open</button><button id="diagnostics" class="topbutton">Diagnostics</button><input id="loadfile" type="file" accept=".json,application/json">
 </header>
@@ -78,10 +78,11 @@ import * as THREE from "three";
 import { BEAM_THICKNESS, createConnectorSystem } from "./connectors.js";
 import { createBuildLanguage } from "./build-language.js";
 import { createHistory } from "./history.js";
+import { buildCommit, initializeReleaseBadge } from "./release.js";
 import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/controls/OrbitControls.js";
 import { LDrawLoader } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/loaders/LDrawLoader.js";
 import { LDrawConditionalLineMaterial } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/materials/LDrawConditionalLineMaterial.js";
-const APP_VERSION="0.8.0";
+const APP_VERSION="0.8.1";
 const LDRAW_SHA="1f24cac1821b9a86a5a84cd3a40291aad24679b3";
 const LDRAW_ROOT="https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/"+LDRAW_SHA+"/complete/ldraw/";
 
@@ -365,7 +366,7 @@ function seedPlayground(){
 }
 function resize(){const r=document.querySelector("#viewport").getBoundingClientRect();camera.aspect=r.width/r.height;camera.updateProjectionMatrix();renderer.setSize(r.width,r.height,false)}
 new ResizeObserver(resize).observe(document.querySelector("#viewport"));resize();setWorkPlane("XZ");updateCatalog();select(null);seedPlayground();
-initializeLDraw();initializeVersionCheck();initializeDiagnostics();
+initializeLDraw();initializeReleaseBadge(document.querySelector("#version"));initializeDiagnostics();
 
 async function initializeLDraw(){
  const loader=new LDrawLoader();loader.setPartsLibraryPath(LDRAW_ROOT);loader.setConditionalLineMaterial(LDrawConditionalLineMaterial);
@@ -391,17 +392,9 @@ function installLDraw(root,template){
  // LDraw's X/Y/Z basis maps to workbench Y/Z/X; 20 LDU hole pitch maps to 22 workbench units.
  const basis=new THREE.Matrix4().set(0,0,1,0, 1,0,0,0, 0,1,0,0, 0,0,0,1);visual.applyMatrix4(basis);visual.scale.setScalar(1.1);visual.userData.ldraw=true;visual.traverse(o=>{if(o.isMesh)o.userData.root=root});root.add(visual);root.userData.ldrawLoading=false;
 }
-function initializeVersionCheck(){
- const badge=document.querySelector("#version");badge.textContent="v"+APP_VERSION+" · checking latest…";
- fetch("https://api.github.com/repos/JadanPoll/Frontier.LEGO_Technic_And_Toys/commits/main?fresh="+Date.now(),{cache:"no-store",headers:{Accept:"application/vnd.github+json"}})
- .then(r=>{if(!r.ok)throw Error("GitHub API "+r.status);return r.json()})
- .then(data=>{const latest=data.sha,short=latest.slice(0,7);badge.textContent="v"+APP_VERSION+" · "+short;badge.title="Build "+APP_VERSION+" · main "+latest+" · click to open latest pinned build";badge.onclick=()=>location.href="https://raw.githack.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/"+latest+"/index.html";
-  const m=location.pathname.match(/\/([a-f0-9]{40})\/index\.html$/i);
-  if(location.hostname==="raw.githack.com"&&(!m||m[1]!==latest))location.replace("https://raw.githack.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/"+latest+"/index.html");
- }).catch(err=>{badge.textContent="v"+APP_VERSION+" · update check unavailable";badge.title="Could not check GitHub latest commit: "+err.message});
-}
+
 function diagnosticsReport(){
- return {application:"Frontier LEGO Engineering Workbench",version:APP_VERSION,page:location.href,buildCommit:(location.pathname.match(/\/([a-f0-9]{40})\/index\.html$/i)||[])[1]||"un-pinned",library:{name:"gkjohnson/ldraw-parts-library",commit:LDRAW_SHA,state:window.ldrawState||"loading",error:window.ldrawError||null},model:{parts:instances.length,connections:connections.length,selected:selected?.userData.id||null,placing,currentStep,sequencePreview,previewStepIndex,workPlane,history:{entries:history.length,cursor:historyCursor,canUndo:historyCursor>0,canRedo:historyCursor>=0&&historyCursor<history.length-1}},viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio},recentErrors};
+ return {application:"Frontier LEGO Engineering Workbench",version:APP_VERSION,page:location.href,buildCommit:buildCommit(),library:{name:"gkjohnson/ldraw-parts-library",commit:LDRAW_SHA,state:window.ldrawState||"loading",error:window.ldrawError||null},model:{parts:instances.length,connections:connections.length,selected:selected?.userData.id||null,placing,currentStep,sequencePreview,previewStepIndex,workPlane,history:(()=>{const state=history.state();return {entries:state.length,cursor:state.cursor,canUndo:state.canUndo,canRedo:state.canRedo}})()},viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio},recentErrors};
 }
 function initializeDiagnostics(){
  const d=document.querySelector("#diagDialog"),ta=document.querySelector("#diagText"),refresh=()=>ta.value=JSON.stringify(diagnosticsReport(),null,2);
