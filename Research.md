@@ -157,3 +157,44 @@ A is the best foundation because B and C need somewhere to inspect and correct t
 - Technic mechanism synthesis / linkage and gear design
 
 For future notes and UI, preserve the distinction between **visual approximation**, **physically buildable assembly**, **stable assembly**, **constructible sequence**, and **functionally correct Technic mechanism**. They are increasingly demanding claims.
+
+
+## Project thesis
+
+**Build a LEGO Engineering course explorer whose digital workbench can author, inspect, and eventually generate LEGO assemblies.** The project advances through three capability levels:
+
+1. **A — Compose:** browse a LEGO-compatible parts catalog and assemble parts in a 3D CAD workspace.
+2. **B — Recover:** convert a visual manual into a structured, decomposable assembly and build sequence.
+3. **C — Synthesize:** convert an external 2D/3D design into a buildable LEGO assembly and generated instructions.
+
+These are not three disconnected apps. They should converge on a shared assembly representation, with source, part identity, pose, connections, grouping, and build-step information. A gives us the authoring and inspection surface needed to correct and understand B/C results.
+
+### The LEGO Build Language
+
+B should have a structured **LEGO Build Language (LBL)**: a compact, inspectable description of parts, subassemblies, transforms, connections, and ordered build steps. It should be readable and editable by a person, parseable by the app, and generatable by an AI. It is an intermediate representation between sources (manuals, natural-language design prompts, meshes) and outputs (the CAD scene, step animation, parts list, LDraw export, and eventually a build manual).
+
+LBL should state constraints explicitly rather than asking an AI to emit opaque coordinates alone. Candidate concepts include:
+- part identity and parameters;
+- coordinate frame / pose;
+- named connection features (stud, hole, axle, pin, hinge);
+- connection pairs and orientation;
+- named subassemblies;
+- ordered steps, with newly added instances and references to prior subassemblies;
+- requirements such as target dimensions, motion, stability, or allowed inventory;
+- provenance and confidence for human-authored, imported, inferred, or AI-proposed elements.
+
+This is a design direction, not yet a finalized syntax. Start by choosing a minimal schema that the CAD workspace can render and edit, then test whether the same representation can describe a manual step sequence. Keep source observations, inferred structure, and verified physical claims distinguishable.
+
+### Starting development: A
+
+For the first vertical slice, build the smallest useful **parts browser + 3D workbench**:
+- a bounded starter catalog of representative Technic elements;
+- part selection and placement in the scene;
+- orbit / zoom, select, move, rotate, duplicate, and delete;
+- snap-to-grid and initial connector-aware snapping;
+- project save/load in a human-readable format;
+- an export boundary that can later map the internal model to LDraw or LBL.
+
+Existing projects are reference implementations, not a mandate to clone a full CAD suite. Learn from their LDraw model handling, parts data, snapping, step editing, persistence, and import/export. Respect each repository's license and the LDraw library's file-level attribution/license terms. Prefer a small, original vertical slice or a clearly licensed dependency over copying large bodies of code without understanding their architecture.
+
+Success for A means a user can place a few real categories of part, make a simple connected Technic assembly, save it, reload it, and understand what the model representation says. Fancy rendering and a full catalog are later work.
