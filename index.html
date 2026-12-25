@@ -142,6 +142,12 @@ function setSelected(root){
 }
 function select(root){setSelected(root)}
 const history=[],HISTORY_LIMIT=80;let historyCursor=-1,historyReplay=false;
+function refreshStepControls(){
+ const label=document.querySelector("#stepLabel"),count=instances.filter(o=>o.userData.step===currentStep).length;
+ label.textContent="Step "+(currentStep+1)+" · "+count+" part"+(count===1?"":"s");
+ document.querySelector("#stepPrev").disabled=currentStep===0;
+}
+function changeStep(delta){currentStep=Math.max(0,currentStep+delta);refreshStepControls();msg("Build step "+(currentStep+1)+" selected.");}
 function snapshotModel(){return {assemblyName,parts:instances.map(o=>({id:o.userData.id,part:o.userData.partId,step:o.userData.step,x:o.position.x,z:o.position.z,rot:o.userData.rot})),connections:connections.map(c=>structuredClone(c)),selectedId:selected?.userData.id||null};}
 function renderHistoryControls(){
  const undo=document.querySelector("#undo"),redo=document.querySelector("#redo");
