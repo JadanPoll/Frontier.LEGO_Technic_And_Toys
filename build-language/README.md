@@ -22,7 +22,7 @@ LBL is the editable assembly description used by the LEGO Engineering workbench.
 
 A connection names both participating parts and their ports. For example, a pin's shaft can pass through a beam's third hole. A relation is evidence the author or importer asserted a connection; it is not, by itself, proof that the geometry is physically compatible. The renderer and later validator should distinguish authored, inferred, and verified connections.
 
-If an instance participating in a connection is moved or rotated independently, the current workbench removes that connection rather than leaving stale metadata. Group transforms and constraint-preserving movement are later capabilities.
+A `pin-through-hole` connection is fixed in this workbench: moving or rotating either connected part transforms its entire connection group, preserving the recorded alignment. Deleting a part removes its attached connections. Other joint types and independent motion are not yet supported.
 
 ## AI authoring
 
