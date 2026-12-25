@@ -174,7 +174,7 @@ function toggleSequencePreview(){
  updateCatalog();refreshStepControls();msg(sequencePreview?"Build preview · step 1.":"Build editing resumed.");
 }
 
-function snapshotModel(){return {assemblyName,currentStep,parts:instances.map(o=>({id:o.userData.id,part:o.userData.partId,step:o.userData.step,x:o.position.x,z:o.position.z,rot:o.userData.rot})),connections:connections.map(c=>structuredClone(c)),selectedId:selected?.userData.id||null};}
+function snapshotModel(){return {assemblyName,currentStep,parts:instances.map(o=>({id:o.userData.id,part:o.userData.partId,step:o.userData.step,x:o.position.x,y:o.position.y,z:o.position.z,rot:o.userData.rot,rotX:o.userData.rotX,rotZ:o.userData.rotZ})),connections:connections.map(c=>structuredClone(c)),selectedId:selected?.userData.id||null};}
 function renderHistoryControls(){
  const undo=document.querySelector("#undo"),redo=document.querySelector("#redo");
  undo.disabled=historyCursor<=0;redo.disabled=historyCursor<0||historyCursor>=history.length-1;
@@ -195,7 +195,7 @@ function restoreHistory(index){
  try{
   for(const obj of [...instances])scene.remove(obj);
   instances.length=0;connections.length=0;assemblyName=entry.state.assemblyName;currentStep=entry.state.currentStep||0;sequencePreview=false;
-  for(const item of entry.state.parts)makeInstance(partMap.get(item.part),item.x,item.z,item.rot,{id:item.id,step:item.step});
+  for(const item of entry.state.parts)makeInstance(partMap.get(item.part),item.x,item.z,item.rot,{id:item.id,step:item.step,y:item.y||0,rotX:item.rotX||0,rotZ:item.rotZ||0});
   connections.push(...entry.state.connections.map(c=>structuredClone(c)));
   select(instances.find(o=>o.userData.id===entry.state.selectedId)||null);
   placing=null;dragState=null;snapMarker.visible=false;updateCatalog();refreshStepControls();renderHistoryControls();
@@ -258,21 +258,25 @@ function connectedComponent(root){
  }
  return group;
 }
-function moveSelected(dx,dz){
- if(!selected)return;const group=connectedComponent(selected);
- for(const obj of group){obj.position.x+=dx*pitch;obj.position.z+=dz*pitch}
+function planeAxes(){
+ return workPlane==="XY"?[new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0)]:workPlane==="YZ"?[new THREE.Vector3(0,0,1),new THREE.Vector3(0,1,0)]:[new THREE.Vector3(1,0,0),new THREE.Vector3(0,0,1)];
+}
+function moveSelected(du,dv){
+ if(!selected)return;const group=connectedComponent(selected),[u,v]=planeAxes();
+ for(const obj of group){obj.position.addScaledVector(u,du*pitch);obj.position.addScaledVector(v,dv*pitch)}
  renderInspector();recordHistory("Move");msg(group.length>1?"Moved connected assembly · "+group.length+" parts.":"Moved selected part.");
 }
+function syncRotationData(obj){obj.userData.rot=obj.rotation.y;obj.userData.rotX=obj.rotation.x;obj.userData.rotZ=obj.rotation.z;}
 function rotateSelected(){
- if(!selected)return;const group=connectedComponent(selected),pivot=selected.position,turn=Math.PI/2,cos=Math.cos(turn),sin=Math.sin(turn);
+ if(!selected)return;
+ const axis=document.querySelector("#rotateAxis").value,vector=axis==="x"?new THREE.Vector3(1,0,0):axis==="z"?new THREE.Vector3(0,0,1):new THREE.Vector3(0,1,0),turn=new THREE.Quaternion().setFromAxisAngle(vector,Math.PI/2),pivot=selected.position,group=connectedComponent(selected);
  for(const obj of group){
-  const dx=obj.position.x-pivot.x,dz=obj.position.z-pivot.z;
-  obj.position.x=pivot.x+dx*cos+dz*sin;obj.position.z=pivot.z-dx*sin+dz*cos;
-  obj.userData.rot=(obj.userData.rot+turn)%(Math.PI*2);obj.rotation.y=obj.userData.rot;
+  obj.position.sub(pivot).applyQuaternion(turn).add(pivot);
+  obj.rotation.order="XYZ";obj.rotation.setFromQuaternion(turn.clone().multiply(obj.quaternion),"XYZ");syncRotationData(obj);
  }
- renderInspector();recordHistory("Rotate");msg(group.length>1?"Rotated connected assembly · "+group.length+" parts.":"Rotated selected part by 90°.");
+ renderInspector();recordHistory("Rotate "+axis.toUpperCase());msg(group.length>1?"Rotated connected assembly about "+axis.toUpperCase()+".":"Rotated selected part about "+axis.toUpperCase()+".");
 }
-function duplicateSelected(){if(!selected)return;const d=partMap.get(selected.userData.partId);makeInstance(d,selected.position.x+pitch,selected.position.z,selected.userData.rot,{step:selected.userData.step});placing=null;updateCatalog();recordHistory("Duplicate");msg("Part duplicated.");}
+function duplicateSelected(){if(!selected)return;const d=partMap.get(selected.userData.partId);makeInstance(d,selected.position.x+pitch,selected.position.z,selected.userData.rot,{step:selected.userData.step,y:selected.position.y,rotX:selected.userData.rotX,rotZ:selected.userData.rotZ});placing=null;updateCatalog();recordHistory("Duplicate");msg("Part duplicated.");}
 function deleteSelected(){if(!selected)return;const id=selected.userData.id;for(let i=connections.length-1;i>=0;i--){const c=connections[i];if(c.from.partId===id||c.to.partId===id)connections.splice(i,1)}const i=instances.indexOf(selected);if(i>=0)instances.splice(i,1);scene.remove(selected);selected=null;renderInspector();recordHistory("Delete");msg("Part removed.");}
 function worldAt(e){
  const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);
