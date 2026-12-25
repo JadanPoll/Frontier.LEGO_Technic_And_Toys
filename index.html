@@ -90,7 +90,7 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;document.querySelector("#viewport
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,12,0);controls.enableDamping=true;controls.dampingFactor=.09;controls.maxPolarAngle=Math.PI*.49;controls.minDistance=70;controls.maxDistance=500;
 scene.add(new THREE.HemisphereLight(0xffffff,0xb9c4cf,2.1));
 const sun=new THREE.DirectionalLight(0xffffff,2.1);sun.position.set(-70,130,70);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
-const grid=new THREE.GridHelper(440,20,0xb5c2ce,0xdde4e9);grid.rotation.x=Math.PI/2;grid.position.y=-.15;scene.add(grid);
+const grid=new THREE.GridHelper(440,20,0xb5c2ce,0xdde4e9);grid.position.y=-.15;scene.add(grid);
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),new THREE.MeshBasicMaterial({color:0xf4f7f9,transparent:true,opacity:.02}));floor.rotation.x=-Math.PI/2;floor.position.y=-.4;floor.name="floor";scene.add(floor);
 const axes=new THREE.AxesHelper(45);axes.position.set(-88,.1,-88);scene.add(axes);
 const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
