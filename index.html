@@ -78,11 +78,11 @@ import * as THREE from "three";
 import { BEAM_THICKNESS, createConnectorSystem } from "./connectors.js";
 import { createBuildLanguage } from "./build-language.js";
 import { createHistory } from "./history.js";
-import { buildCommit, initializeReleaseBadge } from "./release.js";
+import { APP_VERSION, buildCommit, initializeReleaseBadge } from "./release.js";
 import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/controls/OrbitControls.js";
 import { LDrawLoader } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/loaders/LDrawLoader.js";
 import { LDrawConditionalLineMaterial } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/materials/LDrawConditionalLineMaterial.js";
-const APP_VERSION="0.8.1";
+
 const LDRAW_SHA="1f24cac1821b9a86a5a84cd3a40291aad24679b3";
 const LDRAW_ROOT="https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/"+LDRAW_SHA+"/complete/ldraw/";
 
