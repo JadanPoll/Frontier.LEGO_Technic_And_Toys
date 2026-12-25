@@ -184,14 +184,14 @@ window.addEventListener("keydown",e=>{
  if(selected&&moves[e.key]){e.preventDefault();const [x,z]=moves[e.key];moveSelected(x,z)}
 });
 document.querySelector("#save").onclick=()=>{
- const data={language:"frontier.lego.build",version:"0.1",assembly:{id:"main",name:"Untitled build"},parts:instances.map(o=>({id:o.userData.id,part:o.userData.partId,assemblyId:"main",step:o.userData.step,pose:{position:[o.position.x,0,o.position.z],rotation:[0,o.userData.rot,0]}})),connections,steps:[...new Set(instances.map(o=>o.userData.step))].sort((a,b)=>a-b).map(step=>({id:"step-"+(step+1),index:step,adds:instances.filter(o=>o.userData.step===step).map(o=>o.userData.id)}))};
+ const data={language:"frontier.lego.build",version:"0.1",assembly:{id:"main",name:"Untitled build",coordinateUnit:"stud"},parts:instances.map(o=>({id:o.userData.id,part:o.userData.partId,assemblyId:"main",step:o.userData.step,pose:{position:[o.position.x/pitch,0,o.position.z/pitch],rotation:[0,o.userData.rot,0]}})),connections,steps:[...new Set(instances.map(o=>o.userData.step))].sort((a,b)=>a-b).map(step=>({id:"step-"+(step+1),index:step,adds:instances.filter(o=>o.userData.step===step).map(o=>o.userData.id)}))};
  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="lego-build.lbl.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);msg("Saved LEGO Build Language 0.1.");
 };
 document.querySelector("#load").onclick=()=>document.querySelector("#loadfile").click();
 document.querySelector("#loadfile").onchange=async e=>{
  const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(data.language!=="frontier.lego.build"||data.version!=="0.1"||!Array.isArray(data.parts))throw Error("Expected a LEGO Build Language 0.1 file");
  for(const o of [...instances])scene.remove(o);instances.length=0;connections.length=0;
- for(const item of data.parts){const def=partMap.get(item.part);if(def){const pos=item.pose?.position||[0,0,0],rot=item.pose?.rotation||[0,0,0];makeInstance(def,Number(pos[0])||0,Number(pos[2])||0,Number(rot[1])||0,{id:item.id,step:item.step})}}
+ for(const item of data.parts){const def=partMap.get(item.part);if(def){const pos=item.pose?.position||[0,0,0],rot=item.pose?.rotation||[0,0,0];makeInstance(def,(Number(pos[0])||0)*pitch,(Number(pos[2])||0)*pitch,Number(rot[1])||0,{id:item.id,step:item.step})}}
  const ids=new Set(instances.map(o=>o.userData.id));for(const link of data.connections||[]){if(ids.has(link.from?.partId)&&ids.has(link.to?.partId))connections.push(link)}
  placing=null;updateCatalog();msg("Loaded "+instances.length+" parts and "+connections.length+" connections.");}catch(err){msg("Could not open model: "+err.message)}e.target.value="";
 };
