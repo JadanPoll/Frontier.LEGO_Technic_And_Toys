@@ -109,7 +109,7 @@ function beamGeometry(n){
  const len=(n-1)*pitch+16,w=16,r=5.6,s=new THREE.Shape();
  s.moveTo(-len/2+r,-w/2);s.lineTo(len/2-r,-w/2);s.quadraticCurveTo(len/2,-w/2,len/2,-w/2+r);s.lineTo(len/2,w/2-r);s.quadraticCurveTo(len/2,w/2,len/2-r,w/2);s.lineTo(-len/2+r,w/2);s.quadraticCurveTo(-len/2,w/2,-len/2,w/2-r);s.lineTo(-len/2,-w/2+r);s.quadraticCurveTo(-len/2,-w/2,-len/2+r,-w/2);
  for(let i=0;i<n;i++){const h=new THREE.Path(),x=(i-(n-1)/2)*pitch;h.absarc(x,0,r,0,Math.PI*2,true);s.holes.push(h)}
- const g=new THREE.ExtrudeGeometry(s,{depth:18,bevelEnabled:false,curveSegments:20});g.computeVertexNormals();return g;
+ const g=new THREE.ExtrudeGeometry(s,{depth:20,bevelEnabled:false,curveSegments:20});g.computeVertexNormals();return g;
 }
 function crossGeometry(){
  const a=4.8,b=1.7,s=new THREE.Shape();
@@ -122,7 +122,7 @@ function createMesh(def){
  else if(def.kind==="pin"){geometry=new THREE.CylinderGeometry(4.1,4.1,44,16);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.45})}
  else {geometry=crossGeometry();material=new THREE.MeshStandardMaterial({color:def.color,roughness:.4})}
  const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=true;mesh.receiveShadow=true;
- if(def.kind==="beam"){mesh.rotation.x=Math.PI/2;mesh.position.y=3.5}
+ if(def.kind==="beam"){mesh.rotation.x=Math.PI/2;mesh.position.y=10}
  if(def.kind==="axle"){mesh.rotation.x=Math.PI/2;mesh.position.y=19.5}
  if(def.kind==="pin"){mesh.position.y=0}
  return mesh
@@ -418,18 +418,22 @@ function validateBuild(data){
   }
  }
  if(added.size!==byId.size)throw Error("Every part must appear exactly once in its build step.");
- const occupied=new Set();
+ const occupied=new Set(),pinLinks=new Map();
  for(const link of data.connections){
   const pin=byId.get(link?.from?.partId),beam=byId.get(link?.to?.partId),holeMatch=/^hole:(\d+)$/.exec(link?.to?.port||"");
   if(link?.type!=="pin-through-hole"||link?.mobility!=="fixed"||!pin||!beam||pin.id===beam.id||link.from.port!=="shaft"||!holeMatch)throw Error("A connection has an unsupported type or endpoint.");
   const pinDef=partMap.get(pin.part),beamDef=partMap.get(beam.part),hole=Number(holeMatch[1])-1;
   if(pinDef.kind!=="pin"||beamDef.kind!=="beam"||hole<0||hole>=beamDef.holes)throw Error("A pin connection refers to an incompatible part or beam hole.");
   const key=beam.id+":"+hole;if(occupied.has(key))throw Error("More than one pin is connected to the same beam hole.");occupied.add(key);
+  const offset=link.from.offset??0;if(!Number.isFinite(offset)||Math.abs(offset)>.6)throw Error("A pin connection has an invalid shaft offset.");
+  const linked=pinLinks.get(pin.id)||[];linked.push(link);if(linked.length>2)throw Error("A pin cannot join more than two beam holes.");pinLinks.set(pin.id,linked);
   const beamRotation=new THREE.Euler(...beam.pose.rotation,"XYZ"),pinRotation=new THREE.Euler(...pin.pose.rotation,"XYZ"),localX=hole-(beamDef.holes-1)/2;
-  const expected=new THREE.Vector3(localX,0,0).applyEuler(beamRotation).add(new THREE.Vector3(...beam.pose.position));
+  const expectedHole=new THREE.Vector3(localX,0,0).applyEuler(beamRotation).add(new THREE.Vector3(...beam.pose.position));
   const pinAxis=new THREE.Vector3(0,1,0).applyEuler(pinRotation),holeAxis=new THREE.Vector3(0,1,0).applyEuler(beamRotation);
-  if(new THREE.Vector3(...pin.pose.position).distanceTo(expected)>.01||Math.abs(pinAxis.dot(holeAxis))<.999)throw Error("A pin connection does not align with its beam hole and axis.");
+  const expectedPin=expectedHole.addScaledVector(pinAxis,-offset*pitch);
+  if(new THREE.Vector3(...pin.pose.position).distanceTo(expectedPin)>.01||Math.abs(pinAxis.dot(holeAxis))<.999)throw Error("A pin connection does not align with its beam hole and axis.");
  }
+ for(const links of pinLinks.values())if(links.length===2&&Math.abs(Math.abs((links[0].from.offset-links[1].from.offset)*pitch)-BEAM_THICKNESS)>.05)throw Error("Two beams joined by one pin must be one beam thickness apart.");
  return data;
 }
 document.querySelector("#loadfile").onchange=async e=>{
