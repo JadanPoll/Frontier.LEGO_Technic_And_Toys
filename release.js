@@ -1,6 +1,6 @@
 const OWNER = "JadanPoll";
 const REPOSITORY = "Frontier.LEGO_Technic_And_Toys";
-const APP_VERSION = "0.8.1";
+export const APP_VERSION = "0.8.1";
 
 function pinnedCommit(pathname) {
   return pathname.match(new RegExp("/" + OWNER + "/" + REPOSITORY + "/([a-f0-9]{40})/index\\.html$", "i"))?.[1] || null;
@@ -15,7 +15,7 @@ export function initializeReleaseBadge(badge) {
   const current = pinnedCommit(location.pathname);
   const hostedPreview = location.hostname === "raw.githack.com";
 
-  badge.href = latestUrl(current || "");
+  badge.href = current ? latestUrl(current) : latestUrl("main");
   badge.textContent = "v" + APP_VERSION + " · checking";
   badge.title = "LEGO Workbench v" + APP_VERSION + " · checking the latest main commit";
   badge.setAttribute("aria-label", badge.title);
