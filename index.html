@@ -278,16 +278,27 @@ function rotateSelected(){
 }
 function duplicateSelected(){if(!selected)return;const d=partMap.get(selected.userData.partId);makeInstance(d,selected.position.x+pitch,selected.position.z,selected.userData.rot,{step:selected.userData.step,y:selected.position.y,rotX:selected.userData.rotX,rotZ:selected.userData.rotZ});placing=null;updateCatalog();recordHistory("Duplicate");msg("Part duplicated.");}
 function deleteSelected(){if(!selected)return;const id=selected.userData.id;for(let i=connections.length-1;i>=0;i--){const c=connections[i];if(c.from.partId===id||c.to.partId===id)connections.splice(i,1)}const i=instances.indexOf(selected);if(i>=0)instances.splice(i,1);scene.remove(selected);selected=null;renderInspector();recordHistory("Delete");msg("Part removed.");}
+function setWorkPlane(value){
+ workPlane=value;grid.rotation.set(0,0,0);grid.position.set(0,0,0);
+ if(workPlane==="XY"){grid.rotation.x=Math.PI/2;grid.position.z=-.15}
+ else if(workPlane==="YZ"){grid.rotation.z=Math.PI/2;grid.position.x=-.15}
+ else grid.position.y=-.15;
+}
+function workPlaneNormal(){return workPlane==="XY"?new THREE.Vector3(0,0,1):workPlane==="YZ"?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0);}
+function snapToWorkPlane(p){
+ const q=p.clone();q.x=Math.round(q.x/pitch)*pitch;q.y=Math.round(q.y/pitch)*pitch;q.z=Math.round(q.z/pitch)*pitch;
+ if(workPlane==="XY")q.z=0;else if(workPlane==="YZ")q.x=0;else q.y=0;return q;
+}
 function worldAt(e){
  const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);
- const hit=raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());return hit;
+ return raycaster.ray.intersectPlane(new THREE.Plane(workPlaneNormal(),0),new THREE.Vector3());
 }
 renderer.domElement.addEventListener("pointermove",e=>{
  if(dragState&&dragState.pointerId===e.pointerId){
   e.preventDefault();const p=worldAt(e);if(!p)return;
-  const dx=Math.round((p.x-dragState.startX)/pitch)*pitch,dz=Math.round((p.z-dragState.startZ)/pitch)*pitch;
-  for(const item of dragState.parts){item.obj.position.x=item.x+dx;item.obj.position.z=item.z+dz}
-  dragState.moved=dragState.moved||dx!==0||dz!==0;
+  const [u,v]=planeAxes(),delta=p.clone().sub(dragState.start),du=Math.round(delta.dot(u)/pitch)*pitch,dv=Math.round(delta.dot(v)/pitch)*pitch;
+  for(const item of dragState.parts)item.obj.position.set(item.x+u.x*du+v.x*dv,item.y+u.y*du+v.y*dv,item.z+u.z*du+v.z*dv);
+  dragState.moved=dragState.moved||du!==0||dv!==0;
   if(partMap.get(dragState.root.userData.partId)?.kind==="pin"&&!connections.some(c=>c.from.partId===dragState.root.userData.id||c.to.partId===dragState.root.userData.id))previewHole(dragState.root.position);
   renderInspector();return;
  }
@@ -297,19 +308,19 @@ renderer.domElement.addEventListener("pointermove",e=>{
 renderer.domElement.addEventListener("pointerleave",()=>{if(!dragState)snapMarker.visible=false;});
 renderer.domElement.addEventListener("pointerdown",e=>{
  if(e.target.closest?.(".toolbar")||sequencePreview)return;
- const p=worldAt(e);if(!p)return;const snap=v=>Math.round(v/pitch)*pitch;
+ const p=worldAt(e);if(!p)return;
  const hitList=raycaster.intersectObjects(instances,true);
  if(placing){
-  controls.enabled=false;
-  let x=snap(p.x),z=snap(p.z),def=partMap.get(placing),link=null;
-  if(def.kind==="pin"){const h=nearestBeamHole(p.x,p.z);if(h){x=h.x;z=h.z;link={targetPartId:h.partId,targetPort:"hole:"+(h.holeIndex+1)};msg("Pin aligned to beam hole "+(h.holeIndex+1)+".");}else msg("Pin added.");}
+  controls.enabled=false;const target=snapToWorkPlane(p),def=partMap.get(placing);let link=null,h=null;
+  if(def.kind==="pin"){h=nearestBeamHole(p.x,p.y,p.z);if(h){target.set(h.x,h.y,h.z);link={targetPartId:h.partId,targetPort:"hole:"+(h.holeIndex+1)};msg("Pin aligned to beam hole "+(h.holeIndex+1)+".");}else msg("Pin added.");}
   else msg(def.name+" added.");
-  makeInstance(def,x,z,0,{connection:link,step:currentStep});placing=null;updateCatalog();snapMarker.visible=false;controls.enabled=true;recordHistory("Add "+def.name);return;
+  const placed=makeInstance(def,target.x,target.z,0,{y:target.y,connection:link,step:currentStep});if(link&&h)alignPinToHole(placed,h);
+  placing=null;updateCatalog();snapMarker.visible=false;controls.enabled=true;recordHistory("Add "+def.name);return;
  }
  if(hitList.length){
   const root=hitList[0].object.userData.root;if(root){
    select(root);controls.enabled=false;renderer.domElement.setPointerCapture(e.pointerId);
-   dragState={root,pointerId:e.pointerId,startX:p.x,startZ:p.z,parts:connectedComponent(root).map(obj=>({obj,x:obj.position.x,z:obj.position.z})),moved:false};
+   dragState={root,pointerId:e.pointerId,start:p.clone(),parts:connectedComponent(root).map(obj=>({obj,x:obj.position.x,y:obj.position.y,z:obj.position.z})),moved:false};
    return;
   }
  }
@@ -322,8 +333,8 @@ function finishPointer(e){
  if(drag.moved){
   const def=partMap.get(drag.root.userData.partId);
   if(def.kind==="pin"&&!connections.some(c=>c.from.partId===drag.root.userData.id||c.to.partId===drag.root.userData.id)){
-   const h=nearestBeamHole(drag.root.position.x,drag.root.position.z);
-   if(h){drag.root.position.set(h.x,0,h.z);connections.push({id:"connection-"+drag.root.userData.id,type:"pin-through-hole",from:{partId:drag.root.userData.id,port:"shaft"},to:{partId:h.partId,port:"hole:"+(h.holeIndex+1)},mobility:"fixed"});msg("Pin seated in beam hole "+(h.holeIndex+1)+".");}
+   const h=nearestBeamHole(drag.root.position.x,drag.root.position.y,drag.root.position.z);
+   if(h){alignPinToHole(drag.root,h);connections.push({id:"connection-"+drag.root.userData.id,type:"pin-through-hole",from:{partId:drag.root.userData.id,port:"shaft"},to:{partId:h.partId,port:"hole:"+(h.holeIndex+1)},mobility:"fixed"});msg("Pin seated in beam hole "+(h.holeIndex+1)+".");}
    else msg("Part moved.");
   }else msg(drag.parts.length>1?"Connected parts moved together.":"Part moved.");
  }
@@ -333,7 +344,8 @@ renderer.domElement.addEventListener("pointerup",finishPointer,true);
 renderer.domElement.addEventListener("pointercancel",finishPointer,true);
 document.querySelector("#undo").onclick=undoBuild;document.querySelector("#redo").onclick=redoBuild;
 document.querySelector("#stepPrev").onclick=()=>moveStep(-1);document.querySelector("#stepNext").onclick=()=>moveStep(1);document.querySelector("#stepPreview").onclick=toggleSequencePreview;
-document.querySelector("#rotate").onclick=rotateSelected;document.querySelector("#duplicate").onclick=duplicateSelected;document.querySelector("#delete").onclick=deleteSelected;
+document.querySelector("#rotate").onclick=rotateSelected;
+document.querySelector("#workPlane").onchange=e=>{setWorkPlane(e.target.value);snapMarker.visible=false;msg("Work plane · "+e.target.value+".")};document.querySelector("#duplicate").onclick=duplicateSelected;document.querySelector("#delete").onclick=deleteSelected;
 document.querySelector("#selectTool").onclick=()=>{placing=null;updateCatalog();select(null);msg("Select mode. Choose a part to inspect or a catalog item to place.");};
 document.querySelector("#home").onclick=()=>{camera.position.set(145,145,185);controls.target.set(0,12,0);controls.update()};
 document.querySelector("#clear").onclick=()=>{for(const o of [...instances])scene.remove(o);instances.length=0;connections.length=0;currentStep=0;sequencePreview=false;select(null);updateCatalog();refreshStepControls();recordHistory("Clear build");msg("Build cleared.");};
@@ -408,7 +420,7 @@ function seedPlayground(){
  currentStep=instances.reduce((max,o)=>Math.max(max,o.userData.step),0);select(null);refreshStepControls();recordHistory("Start build");msg("Sandbox ready.");
 }
 function resize(){const r=document.querySelector("#viewport").getBoundingClientRect();camera.aspect=r.width/r.height;camera.updateProjectionMatrix();renderer.setSize(r.width,r.height,false)}
-new ResizeObserver(resize).observe(document.querySelector("#viewport"));resize();updateCatalog();select(null);seedPlayground();
+new ResizeObserver(resize).observe(document.querySelector("#viewport"));resize();setWorkPlane("XZ");updateCatalog();select(null);seedPlayground();
 initializeLDraw();initializeVersionCheck();initializeDiagnostics();
 
 async function initializeLDraw(){
