@@ -205,3 +205,65 @@ Success for A means a user can place a few real categories of part, make a simpl
 The initial A slice is in [index.html](index.html) on branch `cad-parts-workbench`. It has a browser parts tray, a rotatable 3D workbench, placement, selection, movement, duplication, deletion, and JSON save/open. The starter beam, pin, and axle shapes are schematic; connector snapping is only a pin-to-beam-hole placement aid. It does not yet use the official/community LDraw geometry library or guarantee a mechanically valid connection.
 
 This is deliberate as a first interaction slice, not a decision to invent a new CAD ecosystem. The next architectural decision is whether to evolve this original workbench around LDraw data or adopt/fork a suitable existing builder. [Brick Lab Local](https://github.com/Pierson38/brick-lab-ldraw) is the closest browser-based reference and has an MIT code license, while the LDraw parts library and model files carry their own terms. Before copying or importing code, inspect the exact dependency boundaries and preserve their required notices.
+
+
+## Ambition C refinement: learn a construction grammar from manuals
+
+A promising route for C is to treat a large manual collection as a **corpus of construction traces**, not just as pictures of finished objects.
+
+Each manual gives partial observations of a derivation:
+- the current assembly state;
+- the parts or subassemblies introduced at a step;
+- their poses and connections;
+- the resulting state;
+- repeated motifs that appear in other builds.
+
+The research question becomes: can we infer reusable construction units and rules from these traces, then use the learned rules to parse an existing assembly or synthesize a new one?
+
+### Why “n-gram” is a useful analogy, but not the whole representation
+
+An n-gram model learns likely short sequences of tokens, such as “after token A, B often occurs.” For LEGO builds it could learn recurring local sequences of operations or part motifs. That is useful for suggesting likely next steps, common patterns, or frequent subassembly transitions.
+
+But a LEGO assembly is spatial and relational. A rotating arm can connect to a frame through a pivot several steps away from the most recently added part. The correctness of a join depends on connection features, axes, orientation, clearance, and mechanical intent. Pure sequence adjacency loses those facts.
+
+So the stronger formulation is a **typed, attributed graph grammar with a sequence model alongside it**:
+
+- Parts and subassemblies are graph nodes.
+- Connections are typed edges such as pin-through-hole, axle-in-axle-hole, fixed join, or revolute joint.
+- Ports/interfaces describe what a component exposes: hole positions, axes, spacing, allowed connection types, and possibly motion.
+- Grammar rules replace a matched port or subgraph with a larger motif, such as a beam plus pin becoming a pinned joint, or a frame plus pivot plus arm becoming a rotating-arm assembly.
+- Build order is a partial order or sequence over those graph rewrites, informed by the manual and by assembly accessibility.
+- An n-gram or learned policy can rank plausible next rules from corpus frequency and context.
+
+The n-gram can be the proposal mechanism; typed graph constraints are the validity gate.
+
+### Inverse parse and forward composition
+
+1. **Inverse parse:** begin with a known assembly graph or a manual-derived step trace. Find repeated structures, label their ports, and factor the larger assembly into reusable pieces. Preserve alternative parses when decomposition is ambiguous.
+2. **Forward compose:** choose reusable pieces and connect compatible ports. Search over grammar rules and orientations while checking alignment, collision/access, stability, and motion requirements.
+3. **Glue / adapt:** when ports do not match directly, introduce explicit adapters or edits: a pin/axle/connector, a spacer, a different beam length, a rotated frame, a changed pivot location, or a revised subassembly. Treat these as operations with costs and constraints, not unconstrained “make it fit.”
+4. **Emit:** produce a structured build, a sequence of steps, an animation, a parts list, and an explanation of which learned rules and edits were used.
+
+“Prepositions” can be a helpful interface for human/AI interaction—*through*, *parallel to*, *hinged at*, *offset from*, *supported by*, *drives*, *meshes with*. Internally they need typed geometric/mechanical relations, not ambiguous prose. An AI could translate a request into a candidate graph and constraints; a solver/compiler checks fit and reports conflicts before the renderer accepts it.
+
+### Role of LDraw and the LEGO Build Language
+
+**LDraw is a file format and parts/model library ecosystem, not one CAD application.** Its format can reference part files with 3D transforms, colors, subfiles, and build-step markers such as STEP. It is a strong geometry and interchange layer for rendering and exporting LEGO models.
+
+LBL should sit above it. LDraw can say which part geometry is placed at what transform and where a step boundary occurs; LBL should additionally express semantic names, connection ports, subassembly roles, mechanical relations, requirements, provenance, and alternate parses. The compiler can lower an LBL build into LDraw for existing viewers and instruction tools. This avoids forcing semantic learning and AI planning into a geometry-only file format.
+
+### Relevant adjacent research
+
+- [MEPNet (ECCV 2022)](https://cs.stanford.edu/~rcwang/projects/lego_manual/) translates visual manuals into per-step machine-interpretable additions and poses. This is a strong precedent for the manual-to-assembly perception piece, but its stated task is not learning a reusable cross-manual construction grammar.
+- [Learning to Build by Building Your Own Instructions (ECCV 2024)](https://www.ecva.net/papers/eccv_2024/papers_ECCV/html/12536_ECCV_2024_paper.php) studies an agent disassembling/reassembling LEGO assemblies and using generated instructions as explicit memory.
+- Assembly-planning research represents assemblies with liaison/interface graphs and recursively identifies feasible subassemblies and precedence relations. This is relevant to port compatibility and build-order constraints beyond LEGO.
+
+### A discriminating small experiment
+
+Before trying to learn a grammar for arbitrary buildings or Technic mechanisms, choose a narrow corpus of manuals with repeated components (for example, vehicle frames or simple gearboxes). Manually annotate a modest sample with parts, connections, subassemblies, and steps. Then compare:
+
+- frequent sequence chunks only;
+- typed graph motifs with ports;
+- typed graph motifs plus sequence context.
+
+Ask whether each representation can (a) recover a known subassembly from a full build, (b) compose two compatible motifs, and (c) reject or explain a deliberately incompatible join. This tests whether “n-gram build language” captures useful reuse or whether spatial interface structure carries the decisive information.
