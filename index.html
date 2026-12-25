@@ -88,7 +88,7 @@ const parts=[
  {id:"2780.dat",name:"Friction pin",desc:"LDraw part 2780 · snaps to beam holes",color:0x202833,kind:"pin"},
  {id:"3705.dat",name:"Cross axle · 4L",desc:"LDraw part 3705",color:0x303944,kind:"axle"}
 ];
-const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connections=[];
+const pitch=22, BEAM_THICKNESS=20, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connections=[];
 let selected=null, placing=null, nextInstanceId=1, currentStep=0, sequencePreview=false, previewStepIndex=0, workPlane="XZ", assemblyName="Untitled build", dragState=null, snapMarker=null;
 const scene=new THREE.Scene();scene.background=new THREE.Color("#f4f7f9");
 const camera=new THREE.PerspectiveCamera(42,1,.1,2000);camera.position.set(145,145,185);camera.up.set(0,1,0);
@@ -109,7 +109,7 @@ function beamGeometry(n){
  const len=(n-1)*pitch+16,w=16,r=5.6,s=new THREE.Shape();
  s.moveTo(-len/2+r,-w/2);s.lineTo(len/2-r,-w/2);s.quadraticCurveTo(len/2,-w/2,len/2,-w/2+r);s.lineTo(len/2,w/2-r);s.quadraticCurveTo(len/2,w/2,len/2-r,w/2);s.lineTo(-len/2+r,w/2);s.quadraticCurveTo(-len/2,w/2,-len/2,w/2-r);s.lineTo(-len/2,-w/2+r);s.quadraticCurveTo(-len/2,-w/2,-len/2+r,-w/2);
  for(let i=0;i<n;i++){const h=new THREE.Path(),x=(i-(n-1)/2)*pitch;h.absarc(x,0,r,0,Math.PI*2,true);s.holes.push(h)}
- const g=new THREE.ExtrudeGeometry(s,{depth:7,bevelEnabled:false,curveSegments:20});g.computeVertexNormals();return g;
+ const g=new THREE.ExtrudeGeometry(s,{depth:18,bevelEnabled:false,curveSegments:20});g.computeVertexNormals();return g;
 }
 function crossGeometry(){
  const a=4.8,b=1.7,s=new THREE.Shape();
@@ -119,7 +119,7 @@ function crossGeometry(){
 function createMesh(def){
  let geometry,material;
  if(def.kind==="beam"){geometry=beamGeometry(def.holes);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.48,metalness:.02})}
- else if(def.kind==="pin"){geometry=new THREE.CylinderGeometry(4.1,4.1,20,16);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.45})}
+ else if(def.kind==="pin"){geometry=new THREE.CylinderGeometry(4.1,4.1,44,16);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.45})}
  else {geometry=crossGeometry();material=new THREE.MeshStandardMaterial({color:def.color,roughness:.4})}
  const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=true;mesh.receiveShadow=true;
  if(def.kind==="beam"){mesh.rotation.x=Math.PI/2;mesh.position.y=3.5}
@@ -230,6 +230,27 @@ function alignPinToHole(pin,hole){
  pin.rotation.order="XYZ";pin.quaternion.copy(q);pin.userData.rot=pin.rotation.y;pin.userData.rotX=pin.rotation.x;pin.userData.rotZ=pin.rotation.z;
  pin.position.set(hole.x,hole.y,hole.z);
 }
+function freePinJoin(point){
+ let best=null,dist=Infinity;
+ for(const link of connections){
+  const pin=instances.find(o=>o.userData.id===link.from.partId),baseBeam=instances.find(o=>o.userData.id===link.to.partId);
+  if(!pin||!baseBeam||partMap.get(baseBeam.userData.partId)?.kind!=="beam")continue;
+  const pinLinks=connections.filter(c=>c.from.partId===pin.userData.id);
+  if(pinLinks.length!==1||Math.abs(link.from.offset||0)>.001)continue;
+  const holeIndex=Number((/^hole:(\\d+)$/.exec(link.to.port)||[])[1])-1;if(holeIndex<0)continue;
+  const axis=beamHoleAxis(baseBeam);
+  for(const sign of [-1,1]){
+   const position=baseBeam.position.clone().addScaledVector(axis,sign*BEAM_THICKNESS),distance=point.distanceTo(position);
+   if(distance<dist){dist=distance;best={pin,link,baseBeam,holeIndex,axis,sign,position,rotation:[baseBeam.userData.rotX,baseBeam.userData.rot,baseBeam.userData.rotZ]};}
+  }
+ }
+ return dist<14?best:null;
+}
+function connectSecondBeam(beam,join){
+ const offset=join.sign*BEAM_THICKNESS/(2*pitch),shift=join.axis.clone().multiplyScalar(join.sign*BEAM_THICKNESS/2);
+ join.pin.position.add(shift);join.link.from.offset=-offset;
+ connections.push({id:"connection-"+join.pin.userData.id+"-"+beam.userData.id,type:"pin-through-hole",from:{partId:join.pin.userData.id,port:"shaft",offset},to:{partId:beam.userData.id,port:"hole:"+(join.holeIndex+1)},mobility:"fixed"});
+}
 function nearestBeamHole(x,y,z){
  let best=null,dist=Infinity;const point=new THREE.Vector3(x,y,z);
  for(const obj of instances){const d=partMap.get(obj.userData.partId);if(d.kind!=="beam")continue;
@@ -242,10 +263,17 @@ function nearestBeamHole(x,y,z){
 }
 function previewHole(point){
  const previewId=placing||(dragState&&!connections.some(c=>c.from.partId===dragState.root.userData.id||c.to.partId===dragState.root.userData.id)?dragState.root.userData.partId:null);
- if(!previewId||partMap.get(previewId)?.kind!=="pin"||!point){snapMarker.visible=false;return}
- const h=nearestBeamHole(point.x,point.y,point.z);if(!h){snapMarker.visible=false;return}
- const beam=instances.find(o=>o.userData.id===h.partId);snapMarker.position.set(h.x,h.y,h.z);
- snapMarker.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),beamHoleAxis(beam));snapMarker.visible=true;
+ if(!previewId||!point){snapMarker.visible=false;return}
+ const kind=partMap.get(previewId)?.kind;
+ if(kind==="pin"){
+  const h=nearestBeamHole(point.x,point.y,point.z);if(!h){snapMarker.visible=false;return}
+  const beam=instances.find(o=>o.userData.id===h.partId);snapMarker.position.set(h.x,h.y,h.z);snapMarker.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),beamHoleAxis(beam));snapMarker.visible=true;return;
+ }
+ if(kind==="beam"){
+  const join=freePinJoin(point);if(!join){snapMarker.visible=false;return}
+  snapMarker.position.copy(join.position);snapMarker.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),join.axis);snapMarker.visible=true;return;
+ }
+ snapMarker.visible=false;
 }
 function connectedComponent(root){
  const byId=new Map(instances.map(o=>[o.userData.id,o])),group=[root],seen=new Set([root.userData.id]);
@@ -311,10 +339,11 @@ renderer.domElement.addEventListener("pointerdown",e=>{
  const p=worldAt(e);if(!p)return;
  const hitList=raycaster.intersectObjects(instances,true);
  if(placing){
-  controls.enabled=false;const target=snapToWorkPlane(p),def=partMap.get(placing);let link=null,h=null;
+  controls.enabled=false;const target=snapToWorkPlane(p),def=partMap.get(placing);let link=null,h=null,join=null,rotation=[0,0,0];
   if(def.kind==="pin"){h=nearestBeamHole(p.x,p.y,p.z);if(h){target.set(h.x,h.y,h.z);link={targetPartId:h.partId,targetPort:"hole:"+(h.holeIndex+1)};msg("Pin aligned to beam hole "+(h.holeIndex+1)+".");}else msg("Pin added.");}
+  else if(def.kind==="beam"){join=freePinJoin(p);if(join){target.copy(join.position);rotation=join.rotation;msg("Beam snapped onto the exposed pin.");}else msg(def.name+" added.");}
   else msg(def.name+" added.");
-  const placed=makeInstance(def,target.x,target.z,0,{y:target.y,connection:link,step:currentStep});if(link&&h)alignPinToHole(placed,h);
+  const placed=makeInstance(def,target.x,target.z,rotation[1],{y:target.y,rotation,connection:link,step:currentStep});if(link&&h)alignPinToHole(placed,h);if(join)connectSecondBeam(placed,join);
   placing=null;updateCatalog();snapMarker.visible=false;controls.enabled=true;recordHistory("Add "+def.name);return;
  }
  if(hitList.length){
