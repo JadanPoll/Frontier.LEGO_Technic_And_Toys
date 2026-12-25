@@ -43,15 +43,15 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 <body>
 <header>
   <div class="logo">L</div><div class="title">LEGO Engineering · Workbench</div>
-  <span class="tag">A · Compose</span><span class="tag">prototype geometry</span>
+  <span class="tag">A · Compose</span><span id="version" class="tag">v0.3 · checking main…</span>
   <div class="spacer"></div>
-  <button id="save" class="topbutton">Save model</button><button id="load" class="topbutton">Open</button><input id="loadfile" type="file" accept=".json,application/json">
+  <button id="save" class="topbutton">Save model</button><button id="load" class="topbutton">Open</button><button id="diagnostics" class="topbutton">Diagnostics</button><input id="loadfile" type="file" accept=".json,application/json">
 </header>
 <main>
   <aside class="left">
     <h2>Parts browser</h2>
     <div id="catalog" class="catalog"></div>
-    <p class="hint">Choose a part, then tap the workbench to place it. Geometry is schematic in this first slice.</p>
+    <p class="hint">Choose a part, then tap the workbench to place it. LDraw geometry loads from a pinned library snapshot.</p>
     <div class="footer"><button id="clear">Clear build</button></div>
   </aside>
   <section class="workspace">
@@ -63,7 +63,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
       <button id="delete">Delete</button>
       <button id="home">Reset view</button>
     </div>
-    <div id="status" class="status">Choose a part, then tap the grid to place it.</div>
+    <div id="status" class="status">Choose a part, then tap the grid to place it.</div><div id="libraryStatus" class="status" style="top:112px">LDraw: loading library metadata…</div>
     <div class="canvasnote">Drag to orbit · pinch / wheel to zoom · arrows move selected part · R rotates</div>
   </section>
   <aside class="right">
@@ -73,13 +73,13 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 </main>
 <script type="module">
 import * as THREE from "three";
-import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/controls/OrbitControls.js";
+import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/controls/OrbitControls.js";\nimport { LDrawLoader } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/loaders/LDrawLoader.js";\nimport { LDrawConditionalLineMaterial } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/materials/LDrawConditionalLineMaterial.js";\nconst APP_VERSION="0.3.0";\nconst LDRAW_SHA="1f24cac1821b9a86a5a84cd3a40291aad24679b3";\nconst LDRAW_ROOT="https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/"+LDRAW_SHA+"/complete/ldraw/";
 
 const parts=[
- {id:"beam3",name:"Technic beam · 3L",desc:"Three-hole straight beam",holes:3,color:0x1670d2,kind:"beam"},
- {id:"beam5",name:"Technic beam · 5L",desc:"Five-hole straight beam",holes:5,color:0x1670d2,kind:"beam"},
- {id:"pin",name:"Friction pin",desc:"Pin · snaps to beam holes",color:0x202833,kind:"pin"},
- {id:"axle",name:"Cross axle",desc:"Axle · schematic cross section",color:0x303944,kind:"axle"}
+ {id:"32523.dat",name:"Technic beam · 3L",desc:"LDraw part 32523",holes:3,color:0x1670d2,kind:"beam"},
+ {id:"32316.dat",name:"Technic beam · 5L",desc:"LDraw part 32316",holes:5,color:0x1670d2,kind:"beam"},
+ {id:"2780.dat",name:"Friction pin",desc:"LDraw part 2780 · snaps to beam holes",color:0x202833,kind:"pin"},
+ {id:"3705.dat",name:"Cross axle · 4L",desc:"LDraw part 3705",color:0x303944,kind:"axle"}
 ];
 const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connections=[];
 let selected=null, placing=null, nextInstanceId=1;
@@ -94,7 +94,7 @@ const grid=new THREE.GridHelper(440,20,0xb5c2ce,0xdde4e9);grid.position.y=-.15;s
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),new THREE.MeshBasicMaterial({color:0xf4f7f9,transparent:true,opacity:.02}));floor.rotation.x=-Math.PI/2;floor.position.y=-.4;floor.name="floor";scene.add(floor);
 const axes=new THREE.AxesHelper(45);axes.position.set(-88,.1,-88);scene.add(axes);
 const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
-const statusEl=document.querySelector("#status"), inspector=document.querySelector("#inspector");
+const statusEl=document.querySelector("#status"), inspector=document.querySelector("#inspector"), libraryStatus=document.querySelector("#libraryStatus");\nconst recentErrors=[];window.addEventListener("error",e=>{recentErrors.push({type:"error",message:e.message,at:new Date().toISOString()});if(recentErrors.length>20)recentErrors.shift()});window.addEventListener("unhandledrejection",e=>{recentErrors.push({type:"rejection",message:String(e.reason),at:new Date().toISOString()});if(recentErrors.length>20)recentErrors.shift()});
 function msg(s){statusEl.textContent=s}
 function beamGeometry(n){
  const len=(n-1)*pitch+16,w=16,r=5.6,s=new THREE.Shape();
@@ -122,7 +122,7 @@ function makeInstance(def,x,z,rot=0,opts={}){
  const root=new THREE.Group(),id=opts.id||"part-"+nextInstanceId++;
  if(opts.id){const n=Number(String(opts.id).replace("part-",""));if(Number.isFinite(n))nextInstanceId=Math.max(nextInstanceId,n+1)}
  root.userData={id,partId:def.id,rot,step:Number.isInteger(opts.step)?opts.step:instances.length};
- const body=createMesh(def);root.add(body);root.position.set(x,0,z);root.rotation.y=rot;
+ const body=createMesh(def);root.add(body);root.position.set(x,0,z);root.rotation.y=rot;attachLDrawPart(root,def);
  root.traverse(o=>{if(o.isMesh)o.userData.root=root});
  scene.add(root);instances.push(root);
  if(opts.connection)connections.push({id:"connection-"+root.userData.id,type:"pin-through-hole",from:{partId:root.userData.id,port:"shaft"},to:{partId:opts.connection.targetPartId,port:opts.connection.targetPort},mobility:"fixed"});
@@ -196,7 +196,7 @@ document.querySelector("#loadfile").onchange=async e=>{
  placing=null;updateCatalog();msg("Loaded "+instances.length+" parts and "+connections.length+" connections.");}catch(err){msg("Could not open model: "+err.message)}e.target.value="";
 };
 function resize(){const r=document.querySelector("#viewport").getBoundingClientRect();camera.aspect=r.width/r.height;camera.updateProjectionMatrix();renderer.setSize(r.width,r.height,false)}
-new ResizeObserver(resize).observe(document.querySelector("#viewport"));resize();updateCatalog();select(null);
+new ResizeObserver(resize).observe(document.querySelector("#viewport"));resize();updateCatalog();select(null);\ninitializeLDraw();initializeVersionCheck();initializeDiagnostics();
 function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
 </script>
 </body>
