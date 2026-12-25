@@ -76,6 +76,8 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 <script type="module">
 import * as THREE from "three";
 import { BEAM_THICKNESS, createConnectorSystem } from "./connectors.js";
+import { createBuildLanguage } from "./build-language.js";
+import { createHistory } from "./history.js";
 import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/controls/OrbitControls.js";
 import { LDrawLoader } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/loaders/LDrawLoader.js";
 import { LDrawConditionalLineMaterial } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/materials/LDrawConditionalLineMaterial.js";
@@ -91,6 +93,7 @@ const parts=[
 ];
 const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connections=[];
 const connectors=createConnectorSystem({THREE,pitch,partMap,instances,connections});
+const buildLanguage=createBuildLanguage({partMap,connectors});
 let selected=null, placing=null, nextInstanceId=1, currentStep=0, sequencePreview=false, previewStepIndex=0, workPlane="XZ", assemblyName="Untitled build", dragState=null, snapMarker=null;
 const scene=new THREE.Scene();scene.background=new THREE.Color("#f4f7f9");
 const camera=new THREE.PerspectiveCamera(42,1,.1,2000);camera.position.set(145,145,185);camera.up.set(0,1,0);
@@ -145,7 +148,7 @@ function setSelected(root){
  renderInspector();document.querySelectorAll(".part").forEach(el=>el.classList.toggle("selected",el.dataset.id===placing))
 }
 function select(root){setSelected(root)}
-const history=[],HISTORY_LIMIT=80;let historyCursor=-1,historyReplay=false;
+let history;
 function stepIndices(){return [...new Set(instances.map(o=>o.userData.step))].sort((a,b)=>a-b);}
 function applySequenceVisibility(){
  const steps=stepIndices(),visibleThrough=steps[previewStepIndex]??0;
@@ -177,34 +180,25 @@ function toggleSequencePreview(){
 }
 
 function snapshotModel(){return {assemblyName,currentStep,parts:instances.map(o=>({id:o.userData.id,part:o.userData.partId,step:o.userData.step,x:o.position.x,y:o.position.y,z:o.position.z,rot:o.userData.rot,rotX:o.userData.rotX,rotZ:o.userData.rotZ})),connections:connections.map(c=>structuredClone(c)),selectedId:selected?.userData.id||null};}
-function renderHistoryControls(){
+function restoreModel(state){
+ for(const obj of [...instances])scene.remove(obj);
+ instances.length=0;connections.length=0;assemblyName=state.assemblyName;currentStep=state.currentStep||0;sequencePreview=false;
+ for(const item of state.parts)makeInstance(partMap.get(item.part),item.x,item.z,item.rot,{id:item.id,step:item.step,y:item.y||0,rotX:item.rotX||0,rotZ:item.rotZ||0});
+ connections.push(...state.connections.map(c=>structuredClone(c)));
+ select(instances.find(o=>o.userData.id===state.selectedId)||null);
+ placing=null;dragState=null;snapMarker.visible=false;updateCatalog();refreshStepControls();
+}
+function renderHistoryControls(state=history.state()){
  const undo=document.querySelector("#undo"),redo=document.querySelector("#redo");
- undo.disabled=historyCursor<=0;redo.disabled=historyCursor<0||historyCursor>=history.length-1;
- undo.title=historyCursor>0?"Undo: "+history[historyCursor].label:"Nothing to undo";
- redo.title=historyCursor>=0&&historyCursor<history.length-1?"Redo: "+history[historyCursor+1].label:"Nothing to redo";
+ undo.disabled=!state.canUndo;redo.disabled=!state.canRedo;
+ undo.title=state.canUndo?"Undo: "+state.undoLabel:"Nothing to undo";
+ redo.title=state.canRedo?"Redo: "+state.redoLabel:"Nothing to redo";
 }
-function recordHistory(label){
- if(historyReplay)return;
- const state=snapshotModel(),encoded=JSON.stringify(state);
- if(historyCursor>=0&&history[historyCursor].encoded===encoded){renderHistoryControls();return}
- history.splice(historyCursor+1);history.push({label,state,encoded});historyCursor=history.length-1;
- if(history.length>HISTORY_LIMIT){history.shift();historyCursor--}
- renderHistoryControls();refreshStepControls();
-}
-function restoreHistory(index){
- const entry=history[index];if(!entry)return;
- historyReplay=true;
- try{
-  for(const obj of [...instances])scene.remove(obj);
-  instances.length=0;connections.length=0;assemblyName=entry.state.assemblyName;currentStep=entry.state.currentStep||0;sequencePreview=false;
-  for(const item of entry.state.parts)makeInstance(partMap.get(item.part),item.x,item.z,item.rot,{id:item.id,step:item.step,y:item.y||0,rotX:item.rotX||0,rotZ:item.rotZ||0});
-  connections.push(...entry.state.connections.map(c=>structuredClone(c)));
-  select(instances.find(o=>o.userData.id===entry.state.selectedId)||null);
-  placing=null;dragState=null;snapMarker.visible=false;updateCatalog();refreshStepControls();renderHistoryControls();
- }finally{historyReplay=false}
-}
-function undoBuild(){if(historyCursor<=0)return;historyCursor--;restoreHistory(historyCursor);msg("Undo · "+history[historyCursor+1].label+".");}
-function redoBuild(){if(historyCursor>=history.length-1)return;historyCursor++;restoreHistory(historyCursor);msg("Redo · "+history[historyCursor].label+".");}
+history=createHistory({capture:snapshotModel,restore:restoreModel,onChange:state=>{renderHistoryControls(state);refreshStepControls();}});
+function recordHistory(label){history.record(label);}
+function undoBuild(){const label=history.undo();if(label)msg("Undo · "+label+".");}
+function redoBuild(){const label=history.redo();if(label)msg("Redo · "+label+".");}
+
 function renderInspector(){
  if(!selected){inspector.className="inspect-empty";inspector.textContent=placing?"Placement mode: tap the grid to add "+partMap.get(placing).name+".":"Select a part in the workbench to inspect it.";return}
  const def=partMap.get(selected.userData.partId);inspector.className="";
@@ -348,43 +342,14 @@ window.addEventListener("keydown",e=>{
  if(selected&&moves[e.key]){e.preventDefault();const [x,z]=moves[e.key];moveSelected(x,z)}
 });
 document.querySelector("#save").onclick=()=>{
- const data={language:"frontier.lego.build",version:"0.1",assembly:{id:"main",name:assemblyName,coordinateUnit:"stud"},parts:instances.map(o=>({id:o.userData.id,part:o.userData.partId,assemblyId:"main",step:o.userData.step,pose:{position:[o.position.x/pitch,o.position.y/pitch,o.position.z/pitch],rotation:[o.userData.rotX,o.userData.rot,o.userData.rotZ]}})),connections,steps:[...new Set(instances.map(o=>o.userData.step))].sort((a,b)=>a-b).map(step=>({id:"step-"+(step+1),index:step,adds:instances.filter(o=>o.userData.step===step).map(o=>o.userData.id)}))};
+ const data=buildLanguage.createDocument({assemblyName,instances,connections});
  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="lego-build.lbl.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);msg("Saved LEGO Build Language 0.1.");
 };
 document.querySelector("#load").onclick=()=>document.querySelector("#loadfile").click();
-function validateBuild(data){
- if(!data||data.language!=="frontier.lego.build"||data.version!=="0.1")throw Error("Expected a LEGO Build Language 0.1 file");
- if(!data.assembly||typeof data.assembly.id!=="string"||!data.assembly.id||typeof data.assembly.name!=="string"||data.assembly.coordinateUnit!=="stud")throw Error("Build assembly metadata is incomplete.");
- if(!Array.isArray(data.parts)||!Array.isArray(data.connections)||!Array.isArray(data.steps))throw Error("Build must contain parts, connections, and steps arrays.");
- const byId=new Map();
- for(const item of data.parts){
-  if(!item||typeof item.id!=="string"||!item.id||byId.has(item.id))throw Error("Part IDs must be nonempty and unique.");
-  if(!partMap.has(item.part))throw Error("This workbench does not have part "+String(item.part)+" in its catalog.");
-  if(item.assemblyId!==data.assembly.id)throw Error("Part "+item.id+" refers to an unsupported assembly.");
-  if(!Number.isInteger(item.step)||item.step<0)throw Error("Part "+item.id+" has an invalid build step.");
-  const position=item.pose?.position,rotation=item.pose?.rotation;
-  if(!Array.isArray(position)||position.length!==3||!position.every(Number.isFinite)||!Array.isArray(rotation)||rotation.length!==3||!rotation.every(Number.isFinite))throw Error("Part "+item.id+" has an invalid 3D pose.");
-  if(rotation.some(a=>Math.abs(a/(Math.PI/2)-Math.round(a/(Math.PI/2)))>1e-5))throw Error("Part "+item.id+" uses a rotation outside this workbench’s 90° turn increments.");
-  byId.set(item.id,item);
- }
- const stepByIndex=new Map(),added=new Set();
- for(const step of data.steps){
-  if(!step||typeof step.id!=="string"||!step.id||!Number.isInteger(step.index)||step.index<0||!Array.isArray(step.adds)||stepByIndex.has(step.index))throw Error("Build steps must have unique nonnegative indices and an adds list.");
-  stepByIndex.set(step.index,step);
-  for(const id of step.adds){
-   const item=byId.get(id);
-   if(!item||item.step!==step.index||added.has(id))throw Error("Build step membership is inconsistent for part "+String(id)+".");
-   added.add(id);
-  }
- }
- if(added.size!==byId.size)throw Error("Every part must appear exactly once in its build step.");
- connectors.validateConnections(data.connections,byId);
- return data;
-}
 document.querySelector("#loadfile").onchange=async e=>{
  const file=e.target.files[0];if(!file)return;
  try{
-  const data=validateBuild(JSON.parse(await file.text()));
+  const data=buildLanguage.validate(JSON.parse(await file.text()));
   for(const o of [...instances])scene.remove(o);instances.length=0;connections.length=0;
   assemblyName=data.assembly.name;
   for(const item of data.parts){const def=partMap.get(item.part),pos=item.pose.position,rot=item.pose.rotation;makeInstance(def,pos[0]*pitch,pos[2]*pitch,rot[1],{id:item.id,step:item.step,y:pos[1]*pitch,rotation:rot})}
