@@ -197,7 +197,50 @@ document.querySelector("#loadfile").onchange=async e=>{
 };
 function resize(){const r=document.querySelector("#viewport").getBoundingClientRect();camera.aspect=r.width/r.height;camera.updateProjectionMatrix();renderer.setSize(r.width,r.height,false)}
 new ResizeObserver(resize).observe(document.querySelector("#viewport"));resize();updateCatalog();select(null);\ninitializeLDraw();initializeVersionCheck();initializeDiagnostics();
-function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
+
+async function initializeLDraw(){
+ const loader=new LDrawLoader();loader.setPartsLibraryPath(LDRAW_ROOT);loader.setConditionalLineMaterial(LDrawConditionalLineMaterial);
+ try{
+  libraryStatus.textContent="LDraw: loading materials · "+LDRAW_SHA.slice(0,8);
+  await loader.preloadMaterials(LDRAW_ROOT+"colors/ldcfgalt.ldr");
+  window.ldrawLoader=loader;window.ldrawState="ready";
+  libraryStatus.textContent="LDraw: ready · pinned "+LDRAW_SHA.slice(0,8)+" · 4 parts";
+  for(const root of [...instances])attachLDrawPart(root,partMap.get(root.userData.partId));
+ }catch(err){window.ldrawState="fallback";window.ldrawError=String(err);libraryStatus.textContent="LDraw unavailable · schematic parts active";recentErrors.push({type:"ldraw",message:String(err),at:new Date().toISOString()});}
+}
+const ldrawCache=new Map();
+function attachLDrawPart(root,def){
+ if(!window.ldrawLoader||window.ldrawState!=="ready"||!def?.id.endsWith(".dat"))return;
+ if(ldrawCache.has(def.id)){installLDraw(root,ldrawCache.get(def.id));return}
+ if(root.userData.ldrawLoading)return;root.userData.ldrawLoading=true;
+ window.ldrawLoader.load(LDRAW_ROOT+"parts/"+def.id,obj=>{ldrawCache.set(def.id,obj);for(const inst of instances)if(inst.userData.partId===def.id)installLDraw(inst,obj)},undefined,err=>{root.userData.ldrawLoading=false;recentErrors.push({type:"part-load",part:def.id,message:String(err),at:new Date().toISOString()});libraryStatus.textContent="LDraw part "+def.id+" failed · schematic fallback active"});
+}
+function installLDraw(root,template){
+ if(!root.parent)return;
+ const old=root.children.find(o=>o.userData.schematic);if(old){root.remove(old);old.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&!Array.isArray(o.material))o.material.dispose()})}
+ const visual=template.clone(true);
+ // LDraw's X/Y/Z basis maps to workbench Y/Z/X; 20 LDU hole pitch maps to 22 workbench units.
+ const basis=new THREE.Matrix4().set(0,0,1,0, 1,0,0,0, 0,1,0,0, 0,0,0,1);visual.applyMatrix4(basis);visual.scale.setScalar(1.1);visual.userData.ldraw=true;root.add(visual);root.userData.ldrawLoading=false;
+}
+function initializeVersionCheck(){
+ const badge=document.querySelector("#version");badge.textContent="v"+APP_VERSION+" · checking latest…";
+ fetch("https://api.github.com/repos/JadanPoll/Frontier.LEGO_Technic_And_Toys/commits/main?fresh="+Date.now(),{cache:"no-store",headers:{Accept:"application/vnd.github+json"}})
+ .then(r=>{if(!r.ok)throw Error("GitHub API "+r.status);return r.json()})
+ .then(data=>{const latest=data.sha,short=latest.slice(0,7);badge.textContent="v"+APP_VERSION+" · "+short;badge.title="Build "+APP_VERSION+" · main "+latest+" · click to open latest pinned build";badge.onclick=()=>location.href="https://raw.githack.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/"+latest+"/index.html";
+  const m=location.pathname.match(/\/([a-f0-9]{40})\/index\.html$/i);
+  if(location.hostname==="raw.githack.com"&&(!m||m[1]!==latest))location.replace("https://raw.githack.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/"+latest+"/index.html");
+ }).catch(err=>{badge.textContent="v"+APP_VERSION+" · update check unavailable";badge.title="Could not check GitHub latest commit: "+err.message});
+}
+function diagnosticsReport(){
+ return {application:"Frontier LEGO Engineering Workbench",version:APP_VERSION,page:location.href,buildCommit:(location.pathname.match(/\/([a-f0-9]{40})\/index\.html$/i)||[])[1]||"un-pinned",library:{name:"gkjohnson/ldraw-parts-library",commit:LDRAW_SHA,state:window.ldrawState||"loading",error:window.ldrawError||null},model:{parts:instances.length,connections:connections.length,selected:selected?.userData.id||null,placing},viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio},recentErrors};
+}
+function initializeDiagnostics(){
+ const d=document.querySelector("#diagDialog"),ta=document.querySelector("#diagText"),refresh=()=>ta.value=JSON.stringify(diagnosticsReport(),null,2);
+ document.querySelector("#diagnostics").onclick=()=>{refresh();d.showModal()};
+ document.querySelector("#diagRefresh").onclick=refresh;document.querySelector("#diagClose").onclick=()=>d.close();
+ document.querySelector("#diagCopy").onclick=async()=>{refresh();try{await navigator.clipboard.writeText(ta.value);msg("Diagnostics copied.");}catch{ta.focus();ta.select();document.execCommand("copy");msg("Diagnostics selected for copying.");}};
+}
+\nfunction animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
 </script>
 </body>
 </html>
