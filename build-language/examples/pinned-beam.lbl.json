@@ -1,0 +1,44 @@
+{
+  "language": "frontier.lego.build",
+  "version": "0.1",
+  "assembly": {
+    "id": "main",
+    "name": "Pinned beam",
+    "coordinateUnit": "stud"
+  },
+  "parts": [
+    {
+      "id": "part-1",
+      "part": "beam5",
+      "assemblyId": "main",
+      "step": 0,
+      "pose": {
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0]
+      }
+    },
+    {
+      "id": "part-2",
+      "part": "pin",
+      "assemblyId": "main",
+      "step": 1,
+      "pose": {
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0]
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "connection-part-2",
+      "type": "pin-through-hole",
+      "from": { "partId": "part-2", "port": "shaft" },
+      "to": { "partId": "part-1", "port": "hole:3" },
+      "mobility": "fixed"
+    }
+  ],
+  "steps": [
+    { "id": "step-1", "index": 0, "adds": ["part-1"] },
+    { "id": "step-2", "index": 1, "adds": ["part-2"] }
+  ]
+}
