@@ -84,3 +84,76 @@ For every topic, connect four views:
 4. **Transfer:** What can be changed, recombined, or designed next?
 
 Keep source material, personal observation, interpretation, prediction, and verified result distinguishable in the notebook.
+
+
+## Three capability levels: build, recover, synthesize
+
+The first three technical goals form an increasing capability ladder. They should share a model format where possible, but they are different problems with different evidence requirements.
+
+### A. Compose a model from a parts browser
+
+**Goal:** browse a parts catalog, place parts into a 3D workspace, connect them with LEGO-compatible constraints/snapping, inspect the assembly, and save or export a model. This is the foundational CAD capability.
+
+Relevant foundations and precedents:
+
+- **LDraw** is the common open CAD format and parts library used by many LEGO-compatible digital design tools.
+- [Brick Lab Local](https://github.com/Pierson38/brick-lab-ldraw) is a local-first browser app for building from LDraw parts, snapping connections, and following a PDF alongside the model.
+- [Chris Collins's LDraw viewer and brick builder](https://geekychris.github.io/tools/ldraw/) combines browser viewing, step navigation, parts lists, and basic stud-grid building.
+- [LeoCAD](https://www.leocad.org/) and [BrickLink Studio](https://www.bricklink.com/v3/studio/download.page) are mature desktop reference points for virtual building.
+- [LPub3D](https://github.com/trevorsandy/lpub3d) and [Web Lic](https://github.com/remig/web_lic) focus on authoring instruction books from existing digital models; they are useful downstream references once a model has explicit steps.
+
+A should not begin with “support every LEGO part.” A thin vertical slice can use a small set of representative Technic parts and nail placement, rotation, connection validation, selection, undo, and save/export. The data model needs part identity plus rigid pose and explicit connection/step structure; a parts catalog alone does not make an assembly.
+
+### B. Recover a decomposable build from a manual
+
+**Goal:** turn the sequence of 2D manual pages into a machine-readable 3D assembly with steps and subassemblies, so the model can be explored and decomposed in a parts browser.
+
+The most direct research precedent is [MEPNet: Translating a Visual LEGO Manual to a Machine-Executable Plan (ECCV 2022)](https://cs.stanford.edu/~rcwang/projects/lego_manual/). It predicts which components are added at each step and their 3D poses, joining manual-image interpretation to known 3D component geometry. Its [released code](https://github.com/Relento/lego_release) and datasets make this unusually concrete.
+
+This is not simply OCR or PDF conversion. The hard part is resolving each 2D step against 3D parts and the evolving model, especially when a new item is itself a previously built subassembly. MEPNet demonstrates the research problem and a learned approach; its published setup is a research pipeline, not a finished general-purpose manual importer.
+
+A practical product can separate:
+- **manual view:** preserve the original source and page/step references;
+- **recovered assembly:** structured parts, poses, submodels, and step membership;
+- **confidence / correction:** let a human fix uncertain part identity, pose, or grouping;
+- **build animation:** replay the recovered sequence in the CAD workspace.
+
+This makes manual ingestion useful even before full automation: an authored or partially corrected assembly can still become an explorable model.
+
+### C. Synthesize a LEGO build and manual from an arbitrary shape
+
+**Goal:** start with a mesh, 2D drawing, or reconstructed object; choose a LEGO-compatible representation; create a connected and stable assembly; then determine buildable steps and generate instructions and a parts list.
+
+This is a well-established research area, often called **LEGOization / legolization / brickification**:
+
+- [Automatic Generation of Constructable Brick Sculptures (Eurographics 2013)](https://diglib.eg.org/items/82e2ee53-fa57-4929-ac81-85acd0d9f855) voxelizes a mesh, groups voxels into bricks, repairs structural problems, and generates instructions.
+- [LEGO Builder: Automatic Generation of LEGO Assembly Manual from 3D Polygon Model (2013)](https://www.jstage.jst.go.jp/article/mta/1/4/1_354/_article) centers brick connectivity and introduces a “legograph” to avoid models that visually match but fall apart.
+- [Outside-in Priority-based Approximation of 3D Models in LEGO Bricks (2022)](https://diglib.cgv.tugraz.at/items/bc1018bb-6728-42f7-8acb-6bab8e2201f9) studies aggregation strategies that maintain global connectivity.
+- [Automatic generation of LEGO building instructions from multiple photographs (2015)](https://www.sciencedirect.com/science/article/abs/pii/S0010448515001037) reconstructs colored voxel shapes from multiple views, then balances brick count, hollowness, and strength.
+- [legolization](https://github.com/hbmartin/legolization) is an open-source pipeline for turning a 3D model into an LDraw assembly, checking stability, repairing candidates, and outputting a bill of materials and instructions.
+- [image-to-bricks](https://github.com/RinoReyns/image-to-bricks) and [brickalize](https://github.com/CreativeMindstorms/brickalize) are additional mesh-to-brick projects with parts/instruction outputs.
+
+The asymptotic challenge is not just voxelization or making a silhouette. A useful result must satisfy several constraints at once: shape fidelity, legal part geometry, connectedness, stability, available colors/parts, useful construction order, and understandable instructions. For Technic, the gap grows further: beams, pins, axles, joints, and moving mechanisms are not interchangeable solid voxels. A “house” can be approximated as a brick sculpture; synthesizing a functional Technic machine requires choosing an architecture and preserving its kinematic constraints.
+
+A 2D drawing is also not automatically a 3D build specification. It may describe an elevation, floor plan, silhouette, or assembly drawing; each implies different missing information. The system needs an explicit interpretation or user choices before generating a build.
+
+### How the three levels compose
+
+1. **A creates and edits the target assembly representation.**
+2. **B converts a human-authored assembly sequence into that representation.**
+3. **C invents a LEGO-compatible assembly from a target shape, then emits that representation and a proposed sequence.**
+
+A is the best foundation because B and C need somewhere to inspect and correct their outputs. But A alone is a crowded space with established CAD tools. A distinctive course tool can differentiate through the learning notebook and course map, while the engineering ambition is to make A's model format serve as the common intermediate representation for all three levels.
+
+### Research terms for continued searching
+
+- LEGO CAD / LDraw / stud-grid snapping
+- manual-to-executable assembly plan / MEPNet
+- LEGOization / legolization / brickification
+- voxel-to-brick aggregation
+- structural stability / rigid block equilibrium
+- assembly sequence planning / buildability
+- instruction generation / subassembly decomposition
+- Technic mechanism synthesis / linkage and gear design
+
+For future notes and UI, preserve the distinction between **visual approximation**, **physically buildable assembly**, **stable assembly**, **constructible sequence**, and **functionally correct Technic mechanism**. They are increasingly demanding claims.
