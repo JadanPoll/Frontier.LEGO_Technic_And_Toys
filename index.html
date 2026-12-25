@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>LEGO Engineering · Workbench</title>
+<style>
+:root{color-scheme:light;--ink:#1e2a36;--muted:#627181;--line:#d7dfe6;--paper:#f4f7f9;--panel:#fff;--blue:#1267d6;--blue-pale:#e9f2ff;--orange:#ffb23f;--green:#137e62}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.4 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{height:58px;display:flex;align-items:center;gap:14px;padding:0 18px;background:#fff;border-bottom:1px solid var(--line)}
+.logo{width:28px;height:28px;border-radius:8px;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:800}
+.title{font-size:15px;font-weight:750}.tag{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:3px 7px;border-radius:99px}
+.spacer{flex:1}.topbutton,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:white;padding:8px 11px;cursor:pointer}.topbutton:hover,button:hover{border-color:#9aabba;background:#f8fafb}button.primary{background:var(--blue);border-color:var(--blue);color:white;font-weight:650}.topbutton:active,button:active{transform:translateY(1px)}
+main{display:grid;grid-template-columns:250px minmax(320px,1fr) 250px;height:calc(100dvh - 58px);min-height:480px}
+aside{background:var(--panel);overflow:auto}.left{border-right:1px solid var(--line);padding:16px 13px}.right{border-left:1px solid var(--line);padding:16px}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;margin:2px 0 12px}
+.catalog{display:grid;gap:8px}
+.part{display:grid;grid-template-columns:54px 1fr;gap:10px;align-items:center;text-align:left;padding:8px;border:1px solid var(--line);border-radius:10px}
+.part.selected{border:2px solid var(--blue);background:var(--blue-pale);padding:7px}
+.part svg{width:50px;height:38px;background:#f0f3f6;border-radius:7px}
+.part strong{display:block;font-size:12px}.part small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.hint{font-size:11px;color:var(--muted);margin:11px 3px 0}
+.workspace{position:relative;min-width:0;overflow:hidden;background:radial-gradient(ellipse at 48% 40%,#fff 0,#f2f6f8 72%)}
+#viewport{position:absolute;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}
+.toolbar{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:6px;background:#ffffffed;border:1px solid var(--line);border-radius:11px;box-shadow:0 5px 18px #192d4112;z-index:2}
+.toolbar button{padding:7px 9px;font-size:12px;white-space:nowrap}.toolbar button.active{background:var(--blue-pale);border-color:#7eafe9;color:#084fa9}
+.canvasnote{position:absolute;bottom:12px;left:12px;background:#ffffffdf;border:1px solid var(--line);border-radius:9px;padding:7px 9px;color:var(--muted);font-size:11px;pointer-events:none}
+.status{position:absolute;top:68px;left:14px;padding:7px 10px;background:#fff;border:1px solid var(--line);border-radius:9px;color:var(--muted);font-size:11px;pointer-events:none;max-width:250px}
+.inspect-empty{color:var(--muted);font-size:12px;padding:12px 0}
+.field{margin:12px 0}.field label{display:block;font-size:11px;color:var(--muted);margin-bottom:5px}.field input{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;font:inherit}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}.actions button{font-size:12px;padding:8px 5px}
+.stats{display:grid;grid-template-columns:1fr auto;gap:6px;padding:12px 0;border-top:1px solid var(--line);font-size:12px}.stats span{color:var(--muted)}
+.note{border-top:1px solid var(--line);margin-top:15px;padding-top:12px;color:var(--muted);font-size:11px}
+.footer{display:flex;gap:6px;margin-top:18px}.footer button{flex:1;font-size:11px}
+#loadfile{display:none}
+@media(max-width:850px){main{grid-template-columns:205px minmax(280px,1fr)}.right{display:none}}
+@media(max-width:560px){header{height:52px;padding:0 10px}.tag{display:none}.topbutton{font-size:11px;padding:7px}.title{font-size:13px}main{height:calc(100dvh - 52px);grid-template-columns:132px minmax(0,1fr)}.left{padding:12px 7px}.part{grid-template-columns:1fr;text-align:center;gap:4px;padding:6px}.part.selected{padding:5px}.part svg{margin:auto}.part strong{font-size:10px}.part small{font-size:9px}.toolbar{top:auto;bottom:44px;max-width:calc(100% - 12px);overflow:auto;left:6px;right:6px;transform:none;justify-content:center}.toolbar button{font-size:10px;padding:7px}.status{top:8px;left:8px;max-width:155px;font-size:10px}.canvasnote{bottom:8px;left:7px;font-size:9px}.hint{font-size:10px}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js"}}
+</script>
+</head>
+<body>
+<header>
+  <div class="logo">L</div><div class="title">LEGO Engineering · Workbench</div>
+  <span class="tag">A · Compose</span><span class="tag">prototype geometry</span>
+  <div class="spacer"></div>
+  <button id="save" class="topbutton">Save model</button><button id="load" class="topbutton">Open</button><input id="loadfile" type="file" accept=".json,application/json">
+</header>
+<main>
+  <aside class="left">
+    <h2>Parts browser</h2>
+    <div id="catalog" class="catalog"></div>
+    <p class="hint">Choose a part, then tap the workbench to place it. Geometry is schematic in this first slice.</p>
+    <div class="footer"><button id="clear">Clear build</button></div>
+  </aside>
+  <section class="workspace">
+    <div id="viewport"></div>
+    <div class="toolbar">
+      <button id="selectTool" class="active">Select</button>
+      <button id="rotate">Rotate 90°</button>
+      <button id="duplicate">Duplicate</button>
+      <button id="delete">Delete</button>
+      <button id="home">Reset view</button>
+    </div>
+    <div id="status" class="status">Choose a part, then tap the grid to place it.</div>
+    <div class="canvasnote">Drag to orbit · pinch / wheel to zoom · arrows move selected part · R rotates</div>
+  </section>
+  <aside class="right">
+    <h2>Selection</h2><div id="inspector" class="inspect-empty">Select a part in the workbench to inspect it.</div>
+    <div class="note"><strong>First slice</strong><br>This is an original browser workbench prototype. Its schematic shapes are not an official LDraw part library and do not yet validate every physical connector.</div>
+  </aside>
+</main>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/controls/OrbitControls.js";
+
+const parts=[
+ {id:"beam3",name:"Technic beam · 3L",desc:"Three-hole straight beam",holes:3,color:0x1670d2,kind:"beam"},
+ {id:"beam5",name:"Technic beam · 5L",desc:"Five-hole straight beam",holes:5,color:0x1670d2,kind:"beam"},
+ {id:"pin",name:"Friction pin",desc:"Pin · snaps to beam holes",color:0x202833,kind:"pin"},
+ {id:"axle",name:"Cross axle",desc:"Axle · schematic cross section",color:0x303944,kind:"axle"}
+];
+const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[];
+let selected=null, placing=null;
+const scene=new THREE.Scene();scene.background=new THREE.Color("#f4f7f9");
+const camera=new THREE.PerspectiveCamera(42,1,.1,2000);camera.position.set(145,145,185);camera.up.set(0,1,0);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;document.querySelector("#viewport").appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,12,0);controls.enableDamping=true;controls.dampingFactor=.09;controls.maxPolarAngle=Math.PI*.49;controls.minDistance=70;controls.maxDistance=500;
+scene.add(new THREE.HemisphereLight(0xffffff,0xb9c4cf,2.1));
+const sun=new THREE.DirectionalLight(0xffffff,2.1);sun.position.set(-70,130,70);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const grid=new THREE.GridHelper(440,20,0xb5c2ce,0xdde4e9);grid.position.y=-.15;scene.add(grid);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),new THREE.MeshBasicMaterial({color:0xf4f7f9,transparent:true,opacity:.02}));floor.rotation.x=-Math.PI/2;floor.position.y=-.4;floor.name="floor";scene.add(floor);
+const axes=new THREE.AxesHelper(45);axes.position.set(-88,.1,-88);scene.add(axes);
+const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
+const statusEl=document.querySelector("#status"), inspector=document.querySelector("#inspector");
+function msg(s){statusEl.textContent=s}
+function beamGeometry(n){
+ const len=(n-1)*pitch+16,w=16,r=5.6,s=new THREE.Shape();
+ s.moveTo(-len/2+r,-w/2);s.lineTo(len/2-r,-w/2);s.quadraticCurveTo(len/2,-w/2,len/2,-w/2+r);s.lineTo(len/2,w/2-r);s.quadraticCurveTo(len/2,w/2,len/2-r,w/2);s.lineTo(-len/2+r,w/2);s.quadraticCurveTo(-len/2,w/2,-len/2,w/2-r);s.lineTo(-len/2,-w/2+r);s.quadraticCurveTo(-len/2,-w/2,-len/2+r,-w/2);
+ for(let i=0;i<n;i++){const h=new THREE.Path(),x=(i-(n-1)/2)*pitch;h.absarc(x,0,r,0,Math.PI*2,true);s.holes.push(h)}
+ const g=new THREE.ExtrudeGeometry(s,{depth:7,bevelEnabled:false,curveSegments:20});g.computeVertexNormals();return g;
+}
+function crossGeometry(){
+ const a=4.8,b=1.7,s=new THREE.Shape();
+ s.moveTo(-a,-b);s.lineTo(-b,-b);s.lineTo(-b,-a);s.lineTo(b,-a);s.lineTo(b,-b);s.lineTo(a,-b);s.lineTo(a,b);s.lineTo(b,b);s.lineTo(b,a);s.lineTo(-b,a);s.lineTo(-b,b);s.lineTo(-a,b);s.closePath();
+ return new THREE.ExtrudeGeometry(s,{depth:39,bevelEnabled:false});
+}
+function createMesh(def){
+ let geometry,material;
+ if(def.kind==="beam"){geometry=beamGeometry(def.holes);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.48,metalness:.02})}
+ else if(def.kind==="pin"){geometry=new THREE.CylinderGeometry(4.1,4.1,20,16);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.45})}
+ else {geometry=crossGeometry();material=new THREE.MeshStandardMaterial({color:def.color,roughness:.4})}
+ const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=true;mesh.receiveShadow=true;
+ if(def.kind==="beam"){mesh.rotation.x=Math.PI/2;mesh.position.y=0}
+ if(def.kind==="axle"){mesh.rotation.x=Math.PI/2;mesh.position.y=-12}
+ if(def.kind==="pin"){mesh.position.y=0}
+ return mesh
+}
+function makeInstance(def,x,z,rot=0){
+ const root=new THREE.Group();root.userData={partId:def.id,rot};
+ const body=createMesh(def);root.add(body);root.position.set(x,0,z);root.rotation.y=rot;
+ root.traverse(o=>{if(o.isMesh)o.userData.root=root});
+ scene.add(root);instances.push(root);select(root);return root
+}
+function setSelected(root){
+ selected=root;for(const obj of instances){obj.traverse(o=>{if(o.isMesh){o.material.emissive?.setHex(obj===root?0x18304a:0x000000);o.material.emissiveIntensity=obj===root?.22:0}})}
+ renderInspector();document.querySelectorAll(".part").forEach(el=>el.classList.toggle("selected",el.dataset.id===placing))
+}
+function select(root){setSelected(root)}
+function renderInspector(){
+ if(!selected){inspector.className="inspect-empty";inspector.textContent=placing?"Placement mode: tap the grid to add "+partMap.get(placing).name+".":"Select a part in the workbench to inspect it.";return}
+ const def=partMap.get(selected.userData.partId);inspector.className="";
+ inspector.innerHTML='<div class="field"><label>PART</label><strong>'+def.name+'</strong></div><div class="field"><label>POSITION · GRID UNITS</label><div>'+Math.round(selected.position.x/pitch)+', '+Math.round(selected.position.z/pitch)+'</div></div><div class="field"><label>ROTATION</label><div>'+Math.round(THREE.MathUtils.radToDeg(selected.userData.rot))+'°</div></div><div class="actions"><button data-move="0,-1">↑ Move</button><button data-move="0,1">↓ Move</button><button data-move="-1,0">← Move</button><button data-move="1,0">→ Move</button><button id="insRotate">Rotate</button><button id="insDuplicate">Duplicate</button><button id="insDelete">Delete</button></div><div class="stats"><span>Parts in model</span><b>'+instances.length+'</b><span>Model format</span><b>Workbench JSON</b></div>';
+ inspector.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const [x,z]=b.dataset.move.split(",").map(Number);selected.position.x+=x*pitch;selected.position.z+=z*pitch;renderInspector()});
+ inspector.querySelector("#insRotate").onclick=rotateSelected;inspector.querySelector("#insDuplicate").onclick=duplicateSelected;inspector.querySelector("#insDelete").onclick=deleteSelected;
+}
+function updateCatalog(){
+ const host=document.querySelector("#catalog");host.innerHTML="";
+ for(const p of parts){const b=document.createElement("button");b.className="part"+(placing===p.id?" selected":"");b.dataset.id=p.id;b.innerHTML='<svg viewBox="0 0 50 38"><rect x="4" y="10" width="42" height="18" rx="4" fill="#'+p.color.toString(16).padStart(6,"0")+'"/>'+(p.holes?Array.from({length:p.holes},(_,i)=>'<circle cx="'+(9+i*(32/(p.holes-1||1)))+'" cy="19" r="3.2" fill="#edf1f5"/>').join(""):"")+'</svg><span><strong>'+p.name+'</strong><small>'+p.desc+'</small></span>';b.onclick=()=>{placing=p.id;setSelected(null);updateCatalog();msg("Placement mode: tap the workbench to place "+p.name+".");};host.appendChild(b)}
+}
+function nearestBeamHole(x,z){
+ let best=null,dist=Infinity;
+ for(const obj of instances){const d=partMap.get(obj.userData.partId);if(d.kind!=="beam")continue;
+ for(let i=0;i<d.holes;i++){const lx=(i-(d.holes-1)/2)*pitch, lz=0,ang=obj.userData.rot;
+ const hx=obj.position.x+lx*Math.cos(ang)-lz*Math.sin(ang),hz=obj.position.z+lx*Math.sin(ang)+lz*Math.cos(ang),dd=Math.hypot(x-hx,z-hz);
+ if(dd<dist){dist=dd;best={x:hx,z:hz,distance:dd}}}}
+ return dist<9?best:null
+}
+function rotateSelected(){if(!selected)return;selected.userData.rot=(selected.userData.rot+Math.PI/2)%(Math.PI*2);selected.rotation.y=selected.userData.rot;renderInspector();msg("Rotated selected part by 90°.");}
+function duplicateSelected(){if(!selected)return;const d=partMap.get(selected.userData.partId);makeInstance(d,selected.position.x+pitch,selected.position.z,selected.userData.rot);placing=null;updateCatalog();msg("Part duplicated.");}
+function deleteSelected(){if(!selected)return;const i=instances.indexOf(selected);if(i>=0)instances.splice(i,1);scene.remove(selected);selected=null;renderInspector();msg("Part removed.");}
+function worldAt(e){
+ const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);
+ const hit=raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());return hit;
+}
+renderer.domElement.addEventListener("pointerdown",e=>{
+ if(e.target.closest?.(".toolbar"))return;
+ const p=worldAt(e);if(!p)return;const snap=v=>Math.round(v/pitch)*pitch;
+ const hitList=raycaster.intersectObjects(instances,true);
+ if(placing){let x=snap(p.x),z=snap(p.z),def=partMap.get(placing);
+ if(def.kind==="pin"){const h=nearestBeamHole(p.x,p.z);if(h){x=h.x;z=h.z;msg("Pin aligned to a beam hole.");}else msg("Pin placed on the grid. Move it onto a beam hole to connect it.");}
+ else msg(def.name+" placed.");
+ makeInstance(def,x,z);placing=null;updateCatalog();controls.enabled=true;return}
+ if(hitList.length){const root=hitList[0].object.userData.root;if(root){select(root);msg("Selected "+partMap.get(root.userData.partId).name+".");return}}
+ select(null);msg("Choose a part, then tap the grid to place it.");
+});
+document.querySelector("#rotate").onclick=rotateSelected;document.querySelector("#duplicate").onclick=duplicateSelected;document.querySelector("#delete").onclick=deleteSelected;
+document.querySelector("#selectTool").onclick=()=>{placing=null;updateCatalog();select(null);msg("Select mode. Choose a part to inspect or a catalog item to place.");};
+document.querySelector("#home").onclick=()=>{camera.position.set(145,145,185);controls.target.set(0,12,0);controls.update()};
+document.querySelector("#clear").onclick=()=>{for(const o of [...instances])scene.remove(o);instances.length=0;select(null);updateCatalog();msg("Build cleared.");};
+window.addEventListener("keydown",e=>{
+ if(e.target.matches("input"))return;
+ if(e.key.toLowerCase()==="r"){rotateSelected();return}
+ if(e.key==="Delete"||e.key==="Backspace"){deleteSelected();return}
+ const moves={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+ if(selected&&moves[e.key]){e.preventDefault();const [x,z]=moves[e.key];selected.position.x+=x*pitch;selected.position.z+=z*pitch;renderInspector()}
+});
+document.querySelector("#save").onclick=()=>{
+ const data={format:"frontier.lego-workbench.v0",parts:instances.map(o=>({part:o.userData.partId,x:o.position.x,z:o.position.z,rotation:o.userData.rot}))};
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="lego-build.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);msg("Saved model JSON.");
+};
+document.querySelector("#load").onclick=()=>document.querySelector("#loadfile").click();
+document.querySelector("#loadfile").onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(data.format!=="frontier.lego-workbench.v0"||!Array.isArray(data.parts))throw Error("Unsupported model format");
+ for(const o of [...instances])scene.remove(o);instances.length=0;
+ for(const item of data.parts){const def=partMap.get(item.part);if(def)makeInstance(def,Number(item.x)||0,Number(item.z)||0,Number(item.rotation)||0)}
+ placing=null;updateCatalog();msg("Loaded "+instances.length+" parts.");}catch(err){msg("Could not open model: "+err.message)}e.target.value="";
+};
+function resize(){const r=document.querySelector("#viewport").getBoundingClientRect();camera.aspect=r.width/r.height;camera.updateProjectionMatrix();renderer.setSize(r.width,r.height,false)}
+new ResizeObserver(resize).observe(document.querySelector("#viewport"));resize();updateCatalog();select(null);
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
+</script>
+</body>
+</html>
