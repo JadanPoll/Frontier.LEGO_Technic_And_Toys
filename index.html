@@ -171,7 +171,8 @@ function nearestBeamHole(x,z){
  return dist<9?best:null
 }
 function previewHole(point){
- if(!placing||partMap.get(placing)?.kind!=="pin"||!point){snapMarker.visible=false;return}
+ const previewId=placing||(dragState&&!connections.some(c=>c.from.partId===dragState.root.userData.id||c.to.partId===dragState.root.userData.id)?dragState.root.userData.partId:null);
+ if(!previewId||partMap.get(previewId)?.kind!=="pin"||!point){snapMarker.visible=false;return}
  const h=nearestBeamHole(point.x,point.z);if(!h){snapMarker.visible=false;return}
  snapMarker.position.set(h.x,4.3,h.z);snapMarker.visible=true;
 }
