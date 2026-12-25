@@ -75,6 +75,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 </main>
 <script type="module">
 import * as THREE from "three";
+import { BEAM_THICKNESS, createConnectorSystem } from "./connectors.js";
 import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/controls/OrbitControls.js";
 import { LDrawLoader } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/loaders/LDrawLoader.js";
 import { LDrawConditionalLineMaterial } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/materials/LDrawConditionalLineMaterial.js";
@@ -88,7 +89,8 @@ const parts=[
  {id:"2780.dat",name:"Friction pin",desc:"LDraw part 2780 · snaps to beam holes",color:0x202833,kind:"pin"},
  {id:"3705.dat",name:"Cross axle · 4L",desc:"LDraw part 3705",color:0x303944,kind:"axle"}
 ];
-const pitch=22, BEAM_THICKNESS=20, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connections=[];
+const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connections=[];
+const connectors=createConnectorSystem({THREE,pitch,partMap,instances,connections});
 let selected=null, placing=null, nextInstanceId=1, currentStep=0, sequencePreview=false, previewStepIndex=0, workPlane="XZ", assemblyName="Untitled build", dragState=null, snapMarker=null;
 const scene=new THREE.Scene();scene.background=new THREE.Color("#f4f7f9");
 const camera=new THREE.PerspectiveCamera(42,1,.1,2000);camera.position.set(145,145,185);camera.up.set(0,1,0);
@@ -109,7 +111,7 @@ function beamGeometry(n){
  const len=(n-1)*pitch+16,w=16,r=5.6,s=new THREE.Shape();
  s.moveTo(-len/2+r,-w/2);s.lineTo(len/2-r,-w/2);s.quadraticCurveTo(len/2,-w/2,len/2,-w/2+r);s.lineTo(len/2,w/2-r);s.quadraticCurveTo(len/2,w/2,len/2-r,w/2);s.lineTo(-len/2+r,w/2);s.quadraticCurveTo(-len/2,w/2,-len/2,w/2-r);s.lineTo(-len/2,-w/2+r);s.quadraticCurveTo(-len/2,-w/2,-len/2+r,-w/2);
  for(let i=0;i<n;i++){const h=new THREE.Path(),x=(i-(n-1)/2)*pitch;h.absarc(x,0,r,0,Math.PI*2,true);s.holes.push(h)}
- const g=new THREE.ExtrudeGeometry(s,{depth:20,bevelEnabled:false,curveSegments:20});g.computeVertexNormals();return g;
+ const g=new THREE.ExtrudeGeometry(s,{depth:BEAM_THICKNESS,bevelEnabled:false,curveSegments:20});g.computeVertexNormals();return g;
 }
 function crossGeometry(){
  const a=4.8,b=1.7,s=new THREE.Shape();
@@ -119,10 +121,10 @@ function crossGeometry(){
 function createMesh(def){
  let geometry,material;
  if(def.kind==="beam"){geometry=beamGeometry(def.holes);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.48,metalness:.02})}
- else if(def.kind==="pin"){geometry=new THREE.CylinderGeometry(4.1,4.1,44,16);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.45})}
+ else if(def.kind==="pin"){geometry=new THREE.CylinderGeometry(4.1,4.1,BEAM_THICKNESS*2+4,16);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.45})}
  else {geometry=crossGeometry();material=new THREE.MeshStandardMaterial({color:def.color,roughness:.4})}
  const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=true;mesh.receiveShadow=true;
- if(def.kind==="beam"){mesh.rotation.x=Math.PI/2;mesh.position.y=10}
+ if(def.kind==="beam"){mesh.rotation.x=Math.PI/2;mesh.position.y=BEAM_THICKNESS/2}
  if(def.kind==="axle"){mesh.rotation.x=Math.PI/2;mesh.position.y=19.5}
  if(def.kind==="pin"){mesh.position.y=0}
  return mesh
@@ -219,58 +221,16 @@ function updateCatalog(){
  const host=document.querySelector("#catalog");host.innerHTML="";
  for(const p of parts){const b=document.createElement("button");b.className="part"+(placing===p.id?" selected":"");b.dataset.id=p.id;b.innerHTML='<svg viewBox="0 0 50 38"><rect x="4" y="10" width="42" height="18" rx="4" fill="#'+p.color.toString(16).padStart(6,"0")+'"/>'+(p.holes?Array.from({length:p.holes},(_,i)=>'<circle cx="'+(9+i*(32/(p.holes-1||1)))+'" cy="19" r="3.2" fill="#edf1f5"/>').join(""):"")+'</svg><span><strong>'+p.name+'</strong><small>'+p.desc+'</small></span>';b.onclick=()=>{if(sequencePreview){sequencePreview=false;for(const obj of instances)obj.visible=true}placing=p.id;setSelected(null);updateCatalog();refreshStepControls();msg("Placement mode · Step "+(currentStep+1)+" · "+p.name+".");};host.appendChild(b)}
 }
-function beamHolePosition(obj,index){
- const def=partMap.get(obj.userData.partId),lx=(index-(def.holes-1)/2)*pitch;
- return new THREE.Vector3(lx,0,0).applyQuaternion(obj.quaternion).add(obj.position);
-}
-function beamHoleAxis(obj){return new THREE.Vector3(0,1,0).applyQuaternion(obj.quaternion).normalize();}
-function alignPinToHole(pin,hole){
- const beam=instances.find(o=>o.userData.id===hole.partId);if(!beam)return;
- const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),beamHoleAxis(beam));
- pin.rotation.order="XYZ";pin.quaternion.copy(q);pin.userData.rot=pin.rotation.y;pin.userData.rotX=pin.rotation.x;pin.userData.rotZ=pin.rotation.z;
- pin.position.set(hole.x,hole.y,hole.z);
-}
-function freePinJoin(point){
- let best=null,dist=Infinity;
- for(const link of connections){
-  const pin=instances.find(o=>o.userData.id===link.from.partId),baseBeam=instances.find(o=>o.userData.id===link.to.partId);
-  if(!pin||!baseBeam||partMap.get(baseBeam.userData.partId)?.kind!=="beam")continue;
-  const pinLinks=connections.filter(c=>c.from.partId===pin.userData.id);
-  if(pinLinks.length!==1||Math.abs(link.from.offset||0)>.001)continue;
-  const holeIndex=Number((/^hole:(\\d+)$/.exec(link.to.port)||[])[1])-1;if(holeIndex<0)continue;
-  const axis=beamHoleAxis(baseBeam);
-  for(const sign of [-1,1]){
-   const position=baseBeam.position.clone().addScaledVector(axis,sign*BEAM_THICKNESS),distance=point.distanceTo(position);
-   if(distance<dist){dist=distance;best={pin,link,baseBeam,holeIndex,axis,sign,position,rotation:[baseBeam.userData.rotX,baseBeam.userData.rot,baseBeam.userData.rotZ]};}
-  }
- }
- return dist<14?best:null;
-}
-function connectSecondBeam(beam,join){
- const offset=join.sign*BEAM_THICKNESS/(2*pitch),shift=join.axis.clone().multiplyScalar(join.sign*BEAM_THICKNESS/2);
- join.pin.position.add(shift);join.link.from.offset=-offset;
- connections.push({id:"connection-"+join.pin.userData.id+"-"+beam.userData.id,type:"pin-through-hole",from:{partId:join.pin.userData.id,port:"shaft",offset},to:{partId:beam.userData.id,port:"hole:"+(join.holeIndex+1)},mobility:"fixed"});
-}
-function nearestBeamHole(x,y,z){
- let best=null,dist=Infinity;const point=new THREE.Vector3(x,y,z);
- for(const obj of instances){const d=partMap.get(obj.userData.partId);if(d.kind!=="beam")continue;
- for(let i=0;i<d.holes;i++){
-  const port="hole:"+(i+1);if(connections.some(c=>c.to.partId===obj.userData.id&&c.to.port===port))continue;
-  const p=beamHolePosition(obj,i),dd=point.distanceTo(p);
-  if(dd<dist){dist=dd;best={x:p.x,y:p.y,z:p.z,distance:dd,partId:obj.userData.id,holeIndex:i}}
- }}
- return dist<9?best:null
-}
 function previewHole(point){
  const previewId=placing||(dragState&&!connections.some(c=>c.from.partId===dragState.root.userData.id||c.to.partId===dragState.root.userData.id)?dragState.root.userData.partId:null);
  if(!previewId||!point){snapMarker.visible=false;return}
  const kind=partMap.get(previewId)?.kind;
  if(kind==="pin"){
-  const h=nearestBeamHole(point.x,point.y,point.z);if(!h){snapMarker.visible=false;return}
-  const beam=instances.find(o=>o.userData.id===h.partId);snapMarker.position.set(h.x,h.y,h.z);snapMarker.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),beamHoleAxis(beam));snapMarker.visible=true;return;
+  const h=connectors.nearestBeamHole(point.x,point.y,point.z);if(!h){snapMarker.visible=false;return}
+  const beam=instances.find(o=>o.userData.id===h.partId);snapMarker.position.set(h.x,h.y,h.z);snapMarker.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),connectors.beamHoleAxis(beam));snapMarker.visible=true;return;
  }
  if(kind==="beam"){
-  const join=freePinJoin(point);if(!join){snapMarker.visible=false;return}
+  const join=connectors.freePinJoin(point);if(!join){snapMarker.visible=false;return}
   snapMarker.position.copy(join.position);snapMarker.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),join.axis);snapMarker.visible=true;return;
  }
  snapMarker.visible=false;
@@ -340,10 +300,10 @@ renderer.domElement.addEventListener("pointerdown",e=>{
  const hitList=raycaster.intersectObjects(instances,true);
  if(placing){
   controls.enabled=false;const target=snapToWorkPlane(p),def=partMap.get(placing);let link=null,h=null,join=null,rotation=[0,0,0];
-  if(def.kind==="pin"){h=nearestBeamHole(p.x,p.y,p.z);if(h){target.set(h.x,h.y,h.z);link={targetPartId:h.partId,targetPort:"hole:"+(h.holeIndex+1)};msg("Pin aligned to beam hole "+(h.holeIndex+1)+".");}else msg("Pin added.");}
-  else if(def.kind==="beam"){join=freePinJoin(p);if(join){target.copy(join.position);rotation=join.rotation;msg("Beam snapped onto the exposed pin.");}else msg(def.name+" added.");}
+  if(def.kind==="pin"){h=connectors.nearestBeamHole(p.x,p.y,p.z);if(h){target.set(h.x,h.y,h.z);link={targetPartId:h.partId,targetPort:"hole:"+(h.holeIndex+1)};msg("Pin aligned to beam hole "+(h.holeIndex+1)+".");}else msg("Pin added.");}
+  else if(def.kind==="beam"){join=connectors.freePinJoin(p);if(join){target.copy(join.position);rotation=join.rotation;msg("Beam snapped onto the exposed pin.");}else msg(def.name+" added.");}
   else msg(def.name+" added.");
-  const placed=makeInstance(def,target.x,target.z,rotation[1],{y:target.y,rotation,connection:link,step:currentStep});if(link&&h)alignPinToHole(placed,h);if(join)connectSecondBeam(placed,join);
+  const placed=makeInstance(def,target.x,target.z,rotation[1],{y:target.y,rotation,connection:link,step:currentStep});if(link&&h)connectors.alignPinToHole(placed,h);if(join)connectors.connectSecondBeam(placed,join);
   placing=null;updateCatalog();snapMarker.visible=false;controls.enabled=true;recordHistory("Add "+def.name);return;
  }
  if(hitList.length){
@@ -362,8 +322,8 @@ function finishPointer(e){
  if(drag.moved){
   const def=partMap.get(drag.root.userData.partId);
   if(def.kind==="pin"&&!connections.some(c=>c.from.partId===drag.root.userData.id||c.to.partId===drag.root.userData.id)){
-   const h=nearestBeamHole(drag.root.position.x,drag.root.position.y,drag.root.position.z);
-   if(h){alignPinToHole(drag.root,h);connections.push({id:"connection-"+drag.root.userData.id,type:"pin-through-hole",from:{partId:drag.root.userData.id,port:"shaft"},to:{partId:h.partId,port:"hole:"+(h.holeIndex+1)},mobility:"fixed"});msg("Pin seated in beam hole "+(h.holeIndex+1)+".");}
+   const h=connectors.nearestBeamHole(drag.root.position.x,drag.root.position.y,drag.root.position.z);
+   if(h){connectors.alignPinToHole(drag.root,h);connections.push({id:"connection-"+drag.root.userData.id,type:"pin-through-hole",from:{partId:drag.root.userData.id,port:"shaft"},to:{partId:h.partId,port:"hole:"+(h.holeIndex+1)},mobility:"fixed"});msg("Pin seated in beam hole "+(h.holeIndex+1)+".");}
    else msg("Part moved.");
   }else msg(drag.parts.length>1?"Connected parts moved together.":"Part moved.");
  }
@@ -418,22 +378,7 @@ function validateBuild(data){
   }
  }
  if(added.size!==byId.size)throw Error("Every part must appear exactly once in its build step.");
- const occupied=new Set(),pinLinks=new Map();
- for(const link of data.connections){
-  const pin=byId.get(link?.from?.partId),beam=byId.get(link?.to?.partId),holeMatch=/^hole:(\d+)$/.exec(link?.to?.port||"");
-  if(link?.type!=="pin-through-hole"||link?.mobility!=="fixed"||!pin||!beam||pin.id===beam.id||link.from.port!=="shaft"||!holeMatch)throw Error("A connection has an unsupported type or endpoint.");
-  const pinDef=partMap.get(pin.part),beamDef=partMap.get(beam.part),hole=Number(holeMatch[1])-1;
-  if(pinDef.kind!=="pin"||beamDef.kind!=="beam"||hole<0||hole>=beamDef.holes)throw Error("A pin connection refers to an incompatible part or beam hole.");
-  const key=beam.id+":"+hole;if(occupied.has(key))throw Error("More than one pin is connected to the same beam hole.");occupied.add(key);
-  const offset=link.from.offset??0;if(!Number.isFinite(offset)||Math.abs(offset)>.6)throw Error("A pin connection has an invalid shaft offset.");
-  const linked=pinLinks.get(pin.id)||[];linked.push(link);if(linked.length>2)throw Error("A pin cannot join more than two beam holes.");pinLinks.set(pin.id,linked);
-  const beamRotation=new THREE.Euler(...beam.pose.rotation,"XYZ"),pinRotation=new THREE.Euler(...pin.pose.rotation,"XYZ"),localX=hole-(beamDef.holes-1)/2;
-  const expectedHole=new THREE.Vector3(localX,0,0).applyEuler(beamRotation).add(new THREE.Vector3(...beam.pose.position));
-  const pinAxis=new THREE.Vector3(0,1,0).applyEuler(pinRotation),holeAxis=new THREE.Vector3(0,1,0).applyEuler(beamRotation);
-  const expectedPin=expectedHole.addScaledVector(pinAxis,-offset*pitch);
-  if(new THREE.Vector3(...pin.pose.position).distanceTo(expectedPin)>.01||Math.abs(pinAxis.dot(holeAxis))<.999)throw Error("A pin connection does not align with its beam hole and axis.");
- }
- for(const links of pinLinks.values())if(links.length===2&&Math.abs(Math.abs((links[0].from.offset-links[1].from.offset)*pitch)-BEAM_THICKNESS)>.05)throw Error("Two beams joined by one pin must be one beam thickness apart.");
+ connectors.validateConnections(data.connections,byId);
  return data;
 }
 document.querySelector("#loadfile").onchange=async e=>{
