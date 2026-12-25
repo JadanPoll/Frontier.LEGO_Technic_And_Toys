@@ -198,3 +198,10 @@ For the first vertical slice, build the smallest useful **parts browser + 3D wor
 Existing projects are reference implementations, not a mandate to clone a full CAD suite. Learn from their LDraw model handling, parts data, snapping, step editing, persistence, and import/export. Respect each repository's license and the LDraw library's file-level attribution/license terms. Prefer a small, original vertical slice or a clearly licensed dependency over copying large bodies of code without understanding their architecture.
 
 Success for A means a user can place a few real categories of part, make a simple connected Technic assembly, save it, reload it, and understand what the model representation says. Fancy rendering and a full catalog are later work.
+
+
+### First prototype status
+
+The initial A slice is in [index.html](index.html) on branch `cad-parts-workbench`. It has a browser parts tray, a rotatable 3D workbench, placement, selection, movement, duplication, deletion, and JSON save/open. The starter beam, pin, and axle shapes are schematic; connector snapping is only a pin-to-beam-hole placement aid. It does not yet use the official/community LDraw geometry library or guarantee a mechanically valid connection.
+
+This is deliberate as a first interaction slice, not a decision to invent a new CAD ecosystem. The next architectural decision is whether to evolve this original workbench around LDraw data or adopt/fork a suitable existing builder. [Brick Lab Local](https://github.com/Pierson38/brick-lab-ldraw) is the closest browser-based reference and has an MIT code license, while the LDraw parts library and model files carry their own terms. Before copying or importing code, inspect the exact dependency boundaries and preserve their required notices.
