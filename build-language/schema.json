@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/blob/main/build-language/schema.json",
+  "title": "LEGO Build Language 0.1",
+  "type": "object",
+  "required": ["language", "version", "assembly", "parts", "connections", "steps"],
+  "properties": {
+    "language": { "const": "frontier.lego.build" },
+    "version": { "const": "0.1" },
+    "assembly": {
+      "type": "object",
+      "required": ["id", "name", "coordinateUnit"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "coordinateUnit": { "const": "stud" }
+      },
+      "additionalProperties": true
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "part", "assemblyId", "step", "pose"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "part": { "type": "string", "minLength": 1 },
+          "assemblyId": { "type": "string", "minLength": 1 },
+          "step": { "type": "integer", "minimum": 0 },
+          "pose": {
+            "type": "object",
+            "required": ["position", "rotation"],
+            "properties": {
+              "position": { "$ref": "#/$defs/vector3" },
+              "rotation": { "$ref": "#/$defs/vector3" }
+            },
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "connections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "from", "to", "mobility"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "type": { "type": "string", "minLength": 1 },
+          "from": { "$ref": "#/$defs/portRef" },
+          "to": { "$ref": "#/$defs/portRef" },
+          "mobility": { "type": "string" }
+        },
+        "additionalProperties": true
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "index", "adds"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "index": { "type": "integer", "minimum": 0 },
+          "adds": { "type": "array", "items": { "type": "string" } },
+          "summary": { "type": "string" }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "$defs": {
+    "vector3": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number" },
+        { "type": "number" },
+        { "type": "number" }
+      ],
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "portRef": {
+      "type": "object",
+      "required": ["partId", "port"],
+      "properties": {
+        "partId": { "type": "string", "minLength": 1 },
+        "port": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}
