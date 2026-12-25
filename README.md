@@ -4,7 +4,7 @@ A course explorer and engineering workbench for studying LEGO construction, mech
 
 ## Current slice: Compose
 
-Open [index.html](index.html) in a browser with network access. The workbench provides a small parts browser, orbitable 3D canvas, placement and selection, rotation, movement, duplication, deletion, and save/open for LEGO Build Language (LBL) 0.1 JSON files.
+Open [index.html](index.html) in a browser with network access. The workbench opens on a beam and a loose pin near its holes, so the connection can be discovered by moving the piece. Drag parts directly in the 3D canvas; a live ring marks an available beam hole when placing or moving a pin. Connected parts move together. Rotation, duplication, deletion, and save/open for LEGO Build Language (LBL) 0.1 JSON files are also available.
 
 The initial catalog uses actual LDraw part geometry for four parts:
 
