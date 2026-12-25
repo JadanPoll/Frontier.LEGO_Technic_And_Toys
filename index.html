@@ -269,7 +269,7 @@ function moveSelected(du,dv){
 function syncRotationData(obj){obj.userData.rot=obj.rotation.y;obj.userData.rotX=obj.rotation.x;obj.userData.rotZ=obj.rotation.z;}
 function rotateSelected(){
  if(!selected)return;
- const axis=document.querySelector("#rotateAxis").value,vector=axis==="x"?new THREE.Vector3(1,0,0):axis==="z"?new THREE.Vector3(0,0,1):new THREE.Vector3(0,1,0),turn=new THREE.Quaternion().setFromAxisAngle(vector,Math.PI/2),pivot=selected.position,group=connectedComponent(selected);
+ const axis=document.querySelector("#rotateAxis").value,vector=axis==="x"?new THREE.Vector3(1,0,0):axis==="z"?new THREE.Vector3(0,0,1):new THREE.Vector3(0,1,0),turn=new THREE.Quaternion().setFromAxisAngle(vector,Math.PI/2),pivot=selected.position.clone(),group=connectedComponent(selected);
  for(const obj of group){
   obj.position.sub(pivot).applyQuaternion(turn).add(pivot);
   obj.rotation.order="XYZ";obj.rotation.setFromQuaternion(turn.clone().multiply(obj.quaternion),"XYZ");syncRotationData(obj);
@@ -458,7 +458,7 @@ function initializeVersionCheck(){
  }).catch(err=>{badge.textContent="v"+APP_VERSION+" · update check unavailable";badge.title="Could not check GitHub latest commit: "+err.message});
 }
 function diagnosticsReport(){
- return {application:"Frontier LEGO Engineering Workbench",version:APP_VERSION,page:location.href,buildCommit:(location.pathname.match(/\/([a-f0-9]{40})\/index\.html$/i)||[])[1]||"un-pinned",library:{name:"gkjohnson/ldraw-parts-library",commit:LDRAW_SHA,state:window.ldrawState||"loading",error:window.ldrawError||null},model:{parts:instances.length,connections:connections.length,selected:selected?.userData.id||null,placing,currentStep,sequencePreview,previewStepIndex,history:{entries:history.length,cursor:historyCursor,canUndo:historyCursor>0,canRedo:historyCursor>=0&&historyCursor<history.length-1}},viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio},recentErrors};
+ return {application:"Frontier LEGO Engineering Workbench",version:APP_VERSION,page:location.href,buildCommit:(location.pathname.match(/\/([a-f0-9]{40})\/index\.html$/i)||[])[1]||"un-pinned",library:{name:"gkjohnson/ldraw-parts-library",commit:LDRAW_SHA,state:window.ldrawState||"loading",error:window.ldrawError||null},model:{parts:instances.length,connections:connections.length,selected:selected?.userData.id||null,placing,currentStep,sequencePreview,previewStepIndex,workPlane,history:{entries:history.length,cursor:historyCursor,canUndo:historyCursor>0,canRedo:historyCursor>=0&&historyCursor<history.length-1}},viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio},recentErrors};
 }
 function initializeDiagnostics(){
  const d=document.querySelector("#diagDialog"),ta=document.querySelector("#diagText"),refresh=()=>ta.value=JSON.stringify(diagnosticsReport(),null,2);
