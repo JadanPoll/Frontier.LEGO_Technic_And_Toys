@@ -1,4 +1,4 @@
-export function createBuildLanguage({ partMap, connectors }) {
+export function createBuildLanguage({ partMap, connectors, pitch }) {
   function createDocument({ assemblyName, instances, connections }) {
     const stepIndices = [...new Set(instances.map((part) => part.userData.step))]
       .sort((a, b) => a - b);
@@ -13,9 +13,9 @@ export function createBuildLanguage({ partMap, connectors }) {
         step: part.userData.step,
         pose: {
           position: [
-            part.position.x / 22,
-            part.position.y / 22,
-            part.position.z / 22,
+            part.position.x / pitch,
+            part.position.y / pitch,
+            part.position.z / pitch,
           ],
           rotation: [
             part.userData.rotX,
