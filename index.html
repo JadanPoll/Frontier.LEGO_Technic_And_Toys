@@ -907,8 +907,8 @@ function initializeDiagnostics(){
 }
 
 /* === MEGACOOK: BOM, Collisions, Plumb Guide, Explode View & Live Mechanism Presets === */
-let explodeAmount=0,explodeBase=null,activeMech=null,mechPlaying=false,mechTime=0;
-const collidingIds=new Set();
+var explodeAmount=0,explodeBase=null,activeMech=null,mechPlaying=false,mechTime=0;
+var collidingIds=new Set();
 
 function updateBom(){
  const host=document.querySelector("#bomList");if(!host)return;
@@ -925,8 +925,9 @@ function updateBom(){
 
 function detectCollisions(){
  const banner=document.querySelector("#collisionBanner");
+ if(!collidingIds)collidingIds=new Set();
  collidingIds.clear();
- if(explodeAmount>0.01){if(banner){banner.className="collision-pill";banner.textContent="Explode view · "+Math.round(explodeAmount*100)+"%";}return}
+ if((explodeAmount||0)>0.01){if(banner){banner.className="collision-pill";banner.textContent="Explode view · "+Math.round(explodeAmount*100)+"%";}return}
  const connectedPairs=new Set(connections.map(c=>[c.from.partId,c.to.partId].sort().join("|")));
  const boxes=instances.map(obj=>{
   const def=partMap.get(obj.userData.partId);
