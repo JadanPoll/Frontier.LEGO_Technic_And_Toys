@@ -490,7 +490,7 @@ function motionPivotFor(root, hitPoint=root.position){
   let best=null,bestDistance=Infinity;
   for(let i=0;i<def.holes;i++){const point=new THREE.Vector3((i-(def.holes-1)/2)*pitch,0,0).applyQuaternion(root.quaternion).add(root.position),distance=point.distanceTo(hitPoint);if(distance<bestDistance){best={point,hole:i+1};bestDistance=distance}}
   const anchor=connections.find(link=>link.to.partId===root.userData.id&&link.to.port==="hole:"+best.hole);
-  return {pivot:best.point,axis,label:"Hole "+best.hole+" · axle",pivotPartId:anchor?.from.partId||null};
+  return {pivot:best.point,axis,label:"Hole "+best.hole+" · axle",pivotPartId:anchor?.from.partId||null,movingPartId:root.userData.id};
  }
  const linked=connections.map(link=>{
   if(link.from.partId!==root.userData.id)return null;
@@ -498,8 +498,8 @@ function motionPivotFor(root, hitPoint=root.position){
   if(!beam||!match)return null;
   const index=Number(match[1])-1,beamDef=partMap.get(beam.userData.partId);return {beam,index,beamDef};
  }).find(Boolean);
- if(linked){const pivot=new THREE.Vector3((linked.index-(linked.beamDef.holes-1)/2)*pitch,0,0).applyQuaternion(linked.beam.quaternion).add(linked.beam.position);return {pivot,axis:connectors.beamHoleAxis(linked.beam).normalize(),label:"Connected axle",pivotPartId:root.userData.id}}
- return {pivot:root.position.clone(),axis:axis.lengthSq()?axis:new THREE.Vector3(0,1,0),label:def?.kind==="axle"?"Axle center":"Center pivot",pivotPartId:null};
+ if(linked){const pivot=new THREE.Vector3((linked.index-(linked.beamDef.holes-1)/2)*pitch,0,0).applyQuaternion(linked.beam.quaternion).add(linked.beam.position);return {pivot,axis:connectors.beamHoleAxis(linked.beam).normalize(),label:"Connected axle",pivotPartId:root.userData.id,movingPartId:linked.beam.userData.id}}
+ return {pivot:root.position.clone(),axis:axis.lengthSq()?axis:new THREE.Vector3(0,1,0),label:def?.kind==="axle"?"Axle center":"Center pivot",pivotPartId:null,movingPartId:root.userData.id};
 }
 function movingAssembly(root,pivotPartId){
  if(!pivotPartId)return connectedComponent(root);
@@ -521,12 +521,12 @@ function restoreMotionData(items){
   .map(m=>({id:m.id,partId:m.partId,pivot:[...m.pivot],axis:new THREE.Vector3(...m.axis).normalize().toArray(),base:m.base.filter(p=>instances.some(o=>o.userData.id===p.id)&&Array.isArray(p.position)&&p.position.length===3&&p.position.every(Number.isFinite)&&Array.isArray(p.quaternion)&&p.quaternion.length===4&&p.quaternion.every(Number.isFinite)).map(p=>({id:p.id,position:[...p.position],quaternion:[...p.quaternion]})),frames:m.frames.filter(Number.isFinite).map(a=>THREE.MathUtils.clamp(a,-90,90)),range:[30,45,90].includes(Number(m.range))?Number(m.range):45,speed:[.5,1,2].includes(Number(m.speed))?Number(m.speed):1,label:String(m.label||"Pivot motion"),pivotPartId:typeof m.pivotPartId==="string"?m.pivotPartId:null,playing:false,elapsed:Number.isFinite(m.elapsed)?Math.max(0,m.elapsed):0,currentAngle:Number.isFinite(m.currentAngle)?THREE.MathUtils.clamp(m.currentAngle,-90,90):0}))
   .filter(m=>m.base.length&&m.frames.length>=2&&instances.some(o=>o.userData.id===m.partId));
 }
-function motionForRoot(root){return root&&motionTracks.find(m=>m.partId===root.userData.id)}
+function motionForRoot(root){return root&&motionTracks.find(m=>m.partId===root.userData.id||m.pivotPartId===root.userData.id)}
 function toggleMotionFor(root,hitPoint){
  if(!root)return;let motion=motionForRoot(root);
  if(motion){motion.playing=!motion.playing;activeMotionId=motion.id;renderMotionHud();if(!motion.playing)renderInspector();msg(motion.playing?"Motion playing · double-tap to pause.":"Motion paused · adjust or add a pose.");return}
- const pivot=motionPivotFor(root,hitPoint||root.position),base=movingAssembly(root,pivot.pivotPartId).map(obj=>({id:obj.userData.id,position:obj.position.toArray(),quaternion:obj.quaternion.toArray()}));
- motion={id:"motion-"+root.userData.id,partId:root.userData.id,pivotPartId:pivot.pivotPartId,pivot:pivot.pivot.toArray(),axis:pivot.axis.toArray(),base,frames:[0,-45,45],range:45,speed:1,label:pivot.label,playing:true,elapsed:0,currentAngle:0};
+ const pivot=motionPivotFor(root,hitPoint||root.position),movingRoot=instances.find(o=>o.userData.id===pivot.movingPartId)||root,base=movingAssembly(movingRoot,pivot.pivotPartId).map(obj=>({id:obj.userData.id,position:obj.position.toArray(),quaternion:obj.quaternion.toArray()}));
+ motion={id:"motion-"+movingRoot.userData.id,partId:movingRoot.userData.id,pivotPartId:pivot.pivotPartId,pivot:pivot.pivot.toArray(),axis:pivot.axis.toArray(),base,frames:[0,-45,45],range:45,speed:1,label:pivot.label,playing:true,elapsed:0,currentAngle:0};
  motionTracks.push(motion);activeMotionId=motion.id;updateMotionGhost(motion);renderMotionHud();recordHistory("Create pivot motion");msg("Pivot motion · "+pivot.label+" · double-tap to pause.");
 }
 function motionPartRoot(motion){return instances.find(o=>o.userData.id===motion.partId)||null}
