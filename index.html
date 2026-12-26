@@ -719,8 +719,8 @@ document.querySelector("#selectionRotate").onclick=rotateSelected;
 document.querySelector("#selectionAnimate").onclick=()=>{if(selected)toggleMotionFor(selected,selected.position.clone())};
 document.querySelector("#selectionDuplicate").onclick=duplicateSelected;
 document.querySelector("#selectionDelete").onclick=deleteSelected;
-document.querySelector("#buildTools").addEventListener("toggle",e=>{if(e.currentTarget.open)document.querySelector("#moreTools").open=false});
-document.querySelector("#moreTools").addEventListener("toggle",e=>{if(e.currentTarget.open)document.querySelector("#buildTools").open=false});
+document.querySelector("#buildTools").addEventListener("toggle",e=>{if(e.currentTarget.open&&matchMedia("(max-width:560px)").matches)document.querySelector("#moreTools").open=false});
+document.querySelector("#moreTools").addEventListener("toggle",e=>{if(e.currentTarget.open&&matchMedia("(max-width:560px)").matches)document.querySelector("#buildTools").open=false});
 function hideOverlapPicker(){const picker=document.querySelector("#overlapPicker");picker.hidden=true;picker.replaceChildren()}
 function showOverlapPicker(roots,x,y){
  const picker=document.querySelector("#overlapPicker"),workspace=document.querySelector(".workspace"),bounds=workspace.getBoundingClientRect(),list=document.createElement("div");
