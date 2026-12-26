@@ -84,8 +84,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .selection-more{display:flex;gap:5px}
 .selection-more button{padding:0 8px;min-height:30px;font-size:11px}
 .selection-meta{color:var(--muted);font-size:10px;margin-top:5px}
-.motion-hud,.mech-banner{position:absolute;z-index:6;bottom:12px;right:12px;padding:8px 10px;background:#fffffff2;backdrop-filter:blur(8px);border:1px solid #ffd2a6;border-radius:14px;box-shadow:0 10px 28px #14233622;color:var(--ink);font-size:11px}
-.motion-hud{width:min(280px,calc(100% - 24px))}
+.bottom-right-stack{position:absolute;z-index:6;bottom:12px;right:12px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none;max-width:calc(100% - 24px)}
+.motion-hud,.mech-banner{pointer-events:auto;padding:8px 10px;background:#fffffff2;backdrop-filter:blur(8px);border:1px solid #ffd2a6;border-radius:14px;box-shadow:0 10px 28px #14233622;color:var(--ink);font-size:11px}
+.motion-hud{width:min(280px,calc(100vw - 24px))}
 .motion-head,.motion-controls,.motion-foot{display:flex;align-items:center;gap:6px}
 .motion-head{justify-content:space-between;margin-bottom:6px}
 .motion-title{font-weight:800;font-size:11px}
@@ -122,7 +123,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
  .selection-hud{left:8px;bottom:8px;padding:6px}
  .direction-pad{grid-template-columns:repeat(3,30px);grid-template-rows:repeat(3,30px)}
  .direction-pad button{width:30px;height:30px;min-height:30px}
- .motion-hud,.mech-banner{right:8px;bottom:8px}
+ .bottom-right-stack{right:8px;bottom:8px}
 }
 </style>
 <script type="importmap">
@@ -230,10 +231,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     <div id="libraryStatus" class="visually-hidden"></div>
     <div id="inspector" class="visually-hidden"></div>
     <div id="workbenchNote" class="visually-hidden"></div>
-    <div id="motionHud" class="motion-hud" hidden>
-      <div class="motion-head"><span id="motionTitle" class="motion-title">Motion</span><button id="motionClear" aria-label="Remove motion" title="Remove">×</button></div>
-      <div class="motion-controls"><button id="motionToggle" class="primary" title="Play or pause">▶</button><label class="pose-control"><span class="visually-hidden">Pose</span><input id="motionAngle" type="range" min="-90" max="90" step="1" value="0"></label><button id="motionAddPose" title="Save pose">＋</button><details id="motionSettings" class="motion-settings"><summary title="Settings">⚙</summary><div class="motion-options"><label>Range <select id="motionRange"><option value="30">±30°</option><option value="45" selected>±45°</option><option value="90">±90°</option></select></label><label>Speed <select id="motionSpeed"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div></details></div>
-      <div class="motion-foot"><span id="motionFrameCount"></span></div>
+    <div class="bottom-right-stack">
+      <div id="motionHud" class="motion-hud" hidden>
+        <div class="motion-head"><span id="motionTitle" class="motion-title">Motion</span><button id="motionClear" aria-label="Remove motion" title="Remove">×</button></div>
+        <div class="motion-controls"><button id="motionToggle" class="primary" title="Play or pause">▶</button><label class="pose-control"><span class="visually-hidden">Pose</span><input id="motionAngle" type="range" min="-90" max="90" step="1" value="0"></label><button id="motionAddPose" title="Save pose">＋</button><details id="motionSettings" class="motion-settings"><summary title="Settings">⚙</summary><div class="motion-options"><label>Range <select id="motionRange"><option value="30">±30°</option><option value="45" selected>±45°</option><option value="90">±90°</option></select></label><label>Speed <select id="motionSpeed"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div></details></div>
+        <div class="motion-foot"><span id="motionFrameCount"></span></div>
+      </div>
+      <div id="mechBanner" class="mech-banner" hidden><button id="mechToggle" class="primary">❚❚</button><button id="mechSpeed" title="Change speed">1×</button><span id="mechReadout">Live</span></div>
     </div>
     <div id="selectionHud" class="selection-hud" hidden>
       <div class="selection-head"><span id="selectionName" class="selection-name"></span><button id="selectionClose" class="icon-btn" style="width:24px;min-width:24px;height:24px;min-height:24px" title="Done" aria-label="Deselect">×</button></div>
@@ -261,7 +265,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
       <select id="rotateAxis" class="visually-hidden" tabindex="-1" aria-hidden="true"><option value="y">Y</option><option value="x">X</option><option value="z">Z</option></select>
       <div id="selectionMeta" class="selection-meta"></div>
     </div>
-    <div id="mechBanner" class="mech-banner" hidden><button id="mechToggle" class="primary">❚❚</button><button id="mechSpeed" title="Change speed">1×</button><span id="mechReadout">Live</span></div>
     <div id="overlapPicker" class="overlap-picker" hidden></div>
   </section>
 </main>
@@ -1298,6 +1301,18 @@ function updateActiveMech(delta){
 }
 
 updateBom();detectCollisions();
+
+/* Keep toolbar & header popovers mutually exclusive and dismiss on canvas tap */
+const allPopovers=[...document.querySelectorAll("details.tool-menu, #bomMenu")];
+for(const pop of allPopovers){
+ pop.addEventListener("toggle",()=>{
+  if(!pop.open)return;
+  for(const other of allPopovers)if(other!==pop)other.open=false;
+ });
+}
+renderer.domElement.addEventListener("pointerdown",()=>{
+ for(const pop of allPopovers)pop.open=false;
+});
 
 let previousMotionFrame=performance.now();
 function animate(now=performance.now()){requestAnimationFrame(animate);const delta=Math.min(.05,Math.max(0,(now-previousMotionFrame)/1000));previousMotionFrame=now;updateMotionPlayback(delta);updateActiveMech(delta);updatePlumbGuide();controls.update();renderer.render(scene,camera)}animate();
