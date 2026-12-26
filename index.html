@@ -32,6 +32,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 .stats{display:grid;grid-template-columns:1fr auto;gap:6px;padding:12px 0;border-top:1px solid var(--line);font-size:12px}.stats span{color:var(--muted)}
 .note{border-top:1px solid var(--line);margin-top:15px;padding-top:12px;color:var(--muted);font-size:11px}
 .footer{display:flex;gap:6px;margin-top:18px}.footer button{flex:1;font-size:11px}
+.motion-hud{position:absolute;z-index:4;top:68px;right:12px;width:min(330px,calc(100% - 24px));padding:9px;background:#fffffff2;border:1px solid #cbd8e3;border-radius:12px;box-shadow:0 8px 26px #192d4124;color:var(--ink);font-size:11px}.motion-head,.motion-controls,.motion-foot{display:flex;align-items:center;gap:7px}.motion-head{justify-content:space-between;margin-bottom:7px}.motion-title{font-weight:750}.motion-hud button{padding:6px 8px;font-size:11px}.motion-hud label{display:flex;align-items:center;gap:5px;color:var(--muted);white-space:nowrap}.motion-hud input[type=range]{width:90px;accent-color:var(--blue)}.motion-foot{justify-content:space-between;margin-top:7px}.motion-hud select{font:inherit;border:1px solid var(--line);border-radius:6px;background:#fff;padding:4px;color:var(--ink)}
 #loadfile{display:none}.diag-dialog{width:min(680px,calc(100vw - 24px));max-height:calc(100dvh - 28px);padding:0;border:1px solid var(--line);border-radius:14px;color:var(--ink);box-shadow:0 20px 60px #14233640}.diag-dialog::backdrop{background:#17243a66;backdrop-filter:blur(2px)}.diag-body{padding:16px}.diag-title{font-weight:750;font-size:16px}.diag-status{margin:8px 0;color:var(--muted);font-size:12px}.diag-text{width:100%;height:min(48vh,360px);resize:vertical;border:1px solid var(--line);border-radius:8px;padding:10px;background:#f6f8fa;color:var(--ink);font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}.diag-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:9px;flex-wrap:wrap}
 @media(max-width:850px){main{grid-template-columns:205px minmax(280px,1fr)}.right{display:none}.toolbar{max-width:calc(100% - 20px);flex-wrap:wrap}.status{top:116px}}
 @media(max-width:560px){header{height:52px;padding:0 10px}.tag:not(.release-badge){display:none}.release-badge{font-size:11px;min-height:28px;padding:4px 7px}.topbutton{font-size:11px;padding:7px}.title{font-size:13px}main{height:calc(100dvh - 52px);grid-template-columns:132px minmax(0,1fr)}.left{padding:12px 7px}.part{grid-template-columns:1fr;text-align:center;gap:4px;padding:6px}.part.selected{padding:5px}.part svg{margin:auto}.part strong{font-size:10px}.part small{font-size:9px}.toolbar{top:auto;bottom:44px;max-width:calc(100% - 12px);overflow-x:auto;overflow-y:visible;left:6px;right:6px;transform:none;justify-content:flex-start;flex-wrap:nowrap}.tool-popover{position:fixed;right:10px;bottom:94px;top:auto}.status{top:8px;left:8px;max-width:min(250px,calc(100% - 16px))}.library-status{font-size:9px;padding:6px}.toolbar button,.toolbar select{font-size:10px;padding:7px}.toolbar select{min-height:34px;border:1px solid var(--line);border-radius:7px;background:#fff}.step-label{white-space:nowrap;font-size:10px;color:var(--muted)}.status{top:8px;left:8px;max-width:155px;font-size:10px}.canvasnote{bottom:8px;left:7px;font-size:9px}.hint{font-size:10px}}
@@ -131,7 +132,12 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
       </div></details>
     </div>
     <div id="status" class="status">Choose a part, then tap the grid to place it.</div><div id="libraryStatus" class="library-status">LDraw: loading library metadata…</div>
-    <div class="canvasnote">Drag to orbit · choose a plane to place or move · R rotates on the chosen axis</div>
+    <div id="motionHud" class="motion-hud" hidden>
+      <div class="motion-head"><span id="motionTitle" class="motion-title">Pivot motion</span><button id="motionClear" aria-label="Remove motion" title="Remove this motion">×</button></div>
+      <div class="motion-controls"><button id="motionToggle" class="primary" title="Play or pause">▶</button><label>Pose <input id="motionAngle" type="range" min="-90" max="90" step="1" value="0"></label><button id="motionAddPose" title="Add this pose to the motion chain">+ Pose</button></div>
+      <div class="motion-foot"><label>Range <select id="motionRange"><option value="30">±30°</option><option value="45" selected>±45°</option><option value="90">±90°</option></select></label><label>Speed <select id="motionSpeed"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label><span id="motionFrameCount">3 poses</span></div>
+    </div>
+    <div class="canvasnote">Drag to orbit · double-tap a part to preview its pivot motion</div>
   </section>
   <aside class="right">
     <h2>Selection</h2><div id="inspector" class="inspect-empty">Select a part in the workbench to inspect it.</div>
@@ -322,7 +328,8 @@ const parts=[
 const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connections=[];
 const connectors=createConnectorSystem({THREE,pitch,partMap,instances,connections});
 const buildLanguage=createBuildLanguage({partMap,connectors,pitch});
-let selected=null, placing=null, nextInstanceId=1, currentStep=0, sequencePreview=false, previewStepIndex=0, workPlane="XZ", assemblyName="Untitled build", dragState=null, snapMarker=null;
+let selected=null, placing=null, nextInstanceId=1, currentStep=0, sequencePreview=false, previewStepIndex=0, workPlane="XZ", assemblyName="Untitled build", dragState=null, snapMarker=null, lastPartTap=null, activeMotionId=null;
+const motionTracks=[];
 const scene=new THREE.Scene();scene.background=new THREE.Color("#f4f7f9");
 const camera=new THREE.PerspectiveCamera(42,1,.1,2000);camera.position.set(145,145,185);camera.up.set(0,1,0);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -335,6 +342,13 @@ const floor=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),new THREE.MeshBasi
 const axes=new THREE.AxesHelper(45);axes.position.set(-88,.1,-88);scene.add(axes);
 const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
 snapMarker=new THREE.Mesh(new THREE.TorusGeometry(5.7,1.15,8,28),new THREE.MeshBasicMaterial({color:0x27a96b,transparent:true,opacity:.92}));snapMarker.rotation.x=Math.PI/2;snapMarker.visible=false;snapMarker.userData.preview=true;scene.add(snapMarker);
+const motionGhost=new THREE.Group();motionGhost.visible=false;motionGhost.renderOrder=20;
+const motionGhostMaterial=new THREE.MeshBasicMaterial({color:0x73879a,transparent:true,opacity:.42,depthTest:false,depthWrite:false});
+const motionAxisGhost=new THREE.Mesh(new THREE.CylinderGeometry(1.25,1.25,90,10),motionGhostMaterial);motionAxisGhost.renderOrder=20;motionGhost.add(motionAxisGhost);
+const motionPivotGhost=new THREE.Mesh(new THREE.SphereGeometry(3,12,8),new THREE.MeshBasicMaterial({color:0x1267d6,transparent:true,opacity:.8,depthTest:false,depthWrite:false}));motionPivotGhost.renderOrder=21;motionGhost.add(motionPivotGhost);
+const motionArc=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xff9d2e,transparent:true,opacity:.95,depthTest:false,depthWrite:false}));motionArc.renderOrder=21;motionGhost.add(motionArc);
+const motionEndMaterial=new THREE.MeshBasicMaterial({color:0xff9d2e,depthTest:false,depthWrite:false});
+const motionEnds=[new THREE.Mesh(new THREE.SphereGeometry(2.1,10,8),motionEndMaterial),new THREE.Mesh(new THREE.SphereGeometry(2.1,10,8),motionEndMaterial)];for(const end of motionEnds){end.renderOrder=22;motionGhost.add(end)}scene.add(motionGhost);
 const statusEl=document.querySelector("#status"), inspector=document.querySelector("#inspector"), libraryStatus=document.querySelector("#libraryStatus");
 const recentErrors=[];window.addEventListener("error",e=>{recentErrors.push({type:"error",message:e.message,at:new Date().toISOString()});if(recentErrors.length>20)recentErrors.shift()});window.addEventListener("unhandledrejection",e=>{recentErrors.push({type:"rejection",message:String(e.reason),at:new Date().toISOString()});if(recentErrors.length>20)recentErrors.shift()});
 function msg(s){statusEl.textContent=s}
@@ -407,14 +421,15 @@ function toggleSequencePreview(){
  updateCatalog();refreshStepControls();msg(sequencePreview?"Build preview · step 1.":"Build editing resumed.");
 }
 
-function snapshotModel(){return {assemblyName,currentStep,parts:instances.map(o=>({id:o.userData.id,part:o.userData.partId,step:o.userData.step,x:o.position.x,y:o.position.y,z:o.position.z,rot:o.userData.rot,rotX:o.userData.rotX,rotZ:o.userData.rotZ})),connections:connections.map(c=>structuredClone(c)),selectedId:selected?.userData.id||null};}
+function snapshotModel(){return {assemblyName,currentStep,parts:instances.map(o=>({id:o.userData.id,part:o.userData.partId,step:o.userData.step,x:o.position.x,y:o.position.y,z:o.position.z,rot:o.userData.rot,rotX:o.userData.rotX,rotZ:o.userData.rotZ})),connections:connections.map(c=>structuredClone(c)),motions:serializedMotions(),selectedId:selected?.userData.id||null};}
 function restoreModel(state){
  for(const obj of [...instances])scene.remove(obj);
  instances.length=0;connections.length=0;assemblyName=state.assemblyName;currentStep=state.currentStep||0;sequencePreview=false;
  for(const item of state.parts)makeInstance(partMap.get(item.part),item.x,item.z,item.rot,{id:item.id,step:item.step,y:item.y||0,rotX:item.rotX||0,rotZ:item.rotZ||0});
  connections.push(...state.connections.map(c=>structuredClone(c)));
+ motionTracks.splice(0,motionTracks.length,...restoreMotionData(state.motions||[]));activeMotionId=null;
  select(instances.find(o=>o.userData.id===state.selectedId)||null);
- placing=null;dragState=null;snapMarker.visible=false;updateCatalog();
+ placing=null;dragState=null;snapMarker.visible=false;renderMotionHud();updateCatalog();
 }
 function renderHistoryControls(state=history.state()){
  const undo=document.querySelector("#undo"),redo=document.querySelector("#redo");
