@@ -1264,32 +1264,106 @@ function loadPreset(name){
 
 document.querySelectorAll("[data-preset]").forEach(btn=>btn.onclick=()=>loadPreset(btn.dataset.preset));
 
+function isGearMeshed(a,b,rA,rB){
+ if(!a||!b||!a.parent||!b.parent)return false;
+ if(Math.abs(a.position.y-b.position.y)>12)return false;
+ const distXZ=Math.hypot(a.position.x-b.position.x,a.position.z-b.position.z);
+ return Math.abs(distXZ-(rA+rB))<9.5;
+}
+function isRackMeshed(gear,rack,rGear){
+ if(!gear||!rack||!gear.parent||!rack.parent)return false;
+ if(Math.abs(gear.position.y-rack.position.y)>14)return false;
+ const rackPitchZ=rack.position.z+10.5;
+ const zGap=Math.abs((gear.position.z-rackPitchZ)-rGear);
+ if(zGap>10)return false;
+ const rackHalfLen=((partMap.get(rack.userData.partId)?.holes||12)-1)*pitch/2+12;
+ return Math.abs(gear.position.x-rack.position.x)<=rackHalfLen;
+}
+function isRackBlockedAt(rack,gear,nextX){
+ const prevX=rack.position.x;
+ rack.position.x=nextX;
+ const rBox=new THREE.Box3().setFromObject(rack).expandByScalar(-2.2);
+ let blocked=null;
+ for(const obj of instances){
+  if(obj===rack||obj===gear)continue;
+  const oBox=new THREE.Box3().setFromObject(obj).expandByScalar(-1.5);
+  if(!oBox.isEmpty()&&rBox.intersectsBox(oBox)){blocked=obj;break;}
+ }
+ rack.position.x=prevX;
+ return blocked;
+}
+function setMechStatus(text,warn=false){
+ const r=document.querySelector("#mechReadout");if(!r)return;
+ r.textContent=text;
+ r.style.color=warn?"#c62828":"";
+}
+
 function updateActiveMech(delta){
  if(!activeMech||!mechPlaying||explodeAmount>0.01)return;
- mechTime+=delta*mechSpeedMul;
+ const step=delta*mechSpeedMul;
  if(activeMech.type==="rack-pinion"){
-  const angle=Math.sin(mechTime*1.35)*1.45;
-  activeMech.gear.rotation.y=angle;
-  // Exact rolling-without-slip coupling: rack translates by +angle * pitchRadius
-  activeMech.rack.position.x=activeMech.baseRackX+angle*activeMech.pitchR;
+  const {gear,rack,pitchR}=activeMech;
+  const meshed=isRackMeshed(gear,rack,pitchR);
+  // Gear spins either way, driven by its center axle
+  const nextTime=mechTime+step;
+  const angle=Math.sin(nextTime*1.35)*1.45;
+  const prevAngle=Math.sin(mechTime*1.35)*1.45;
+  const dAngle=angle-prevAngle;
+  gear.rotation.y=angle;
+  if(!meshed){
+   mechTime=nextTime;
+   setMechStatus("Rack unmeshed · slide back to engage",true);
+   return;
+  }
+  const nextX=rack.position.x+dAngle*pitchR;
+  const blocker=isRackBlockedAt(rack,gear,nextX);
+  if(blocker){
+   // Physically jam: stop both gear and rack when another part blocks the rack!
+   const bDef=partMap.get(blocker.userData.partId);
+   setMechStatus("⚠ Jammed by "+(bDef?.name||"part"),true);
+   return;
+  }
+  mechTime=nextTime;
+  rack.position.x=nextX;
+  setMechStatus("Rack & Pinion · meshed ("+Math.round(rack.position.x)+" mm)",false);
  }else if(activeMech.type==="gear-train"){
+  mechTime+=step;
   const a=mechTime*1.8;
   activeMech.g1.rotation.y=a;
-  activeMech.g2.rotation.y=activeMech.phase2-a*(12/36);
+  const meshed=isGearMeshed(activeMech.g1,activeMech.g2,gearPitchRadius(12),gearPitchRadius(36));
+  if(meshed){
+   activeMech.g2.rotation.y=activeMech.phase2-a*(12/36);
+   setMechStatus("3:1 Gear Train · meshed (12T → 36T)",false);
+  }else{
+   setMechStatus("Gear unmeshed · drag closer to engage",true);
+  }
  }else if(activeMech.type==="compound-gearbox"){
+  mechTime+=step;
   const a=mechTime*2.4;
-  const stage1=-a*(12/36);
-  const stage2=-stage1*(20/36);
   activeMech.g1.rotation.y=a;
-  activeMech.g2.rotation.y=activeMech.phase+stage1;
-  activeMech.g3.rotation.y=stage1;
-  activeMech.g4.rotation.y=activeMech.phase+stage2;
+  const m1=isGearMeshed(activeMech.g1,activeMech.g2,gearPitchRadius(12),gearPitchRadius(36));
+  const stage1=m1?-a*(12/36):0;
+  if(m1){activeMech.g2.rotation.y=activeMech.phase+stage1;activeMech.g3.rotation.y=stage1;}
+  const m2=m1&&isGearMeshed(activeMech.g3,activeMech.g4,gearPitchRadius(20),gearPitchRadius(36));
+  if(m2){activeMech.g4.rotation.y=activeMech.phase-stage1*(20/36);}
+  if(!m1)setMechStatus("Stage 1 unmeshed",true);
+  else if(!m2)setMechStatus("Stage 2 unmeshed",true);
+  else setMechStatus("5.4:1 Compound · both stages meshed",false);
  }else if(activeMech.type==="worm-drive"){
+  mechTime+=step;
   const a=mechTime*3.6;
   activeMech.worm.rotation.x=a;
   activeMech.axle.rotation.x=a;
-  activeMech.wheel.rotation.y=-a/6;
+  const zDist=Math.abs(activeMech.worm.position.z-activeMech.wheel.position.z);
+  const yDist=Math.abs(activeMech.worm.position.y-activeMech.wheel.position.y);
+  if(yDist<14&&Math.abs(zDist-(gearPitchRadius(36)+4.6))<9){
+   activeMech.wheel.rotation.y=-a/6;
+   setMechStatus("36:1 Worm Drive · meshed",false);
+  }else{
+   setMechStatus("Worm unmeshed · move closer to engage",true);
+  }
  }else if(activeMech.type==="wiper-crank"){
+  mechTime+=step;
   const a=mechTime*1.9;
   activeMech.crank.rotation.y=a;
   const ox=activeMech.crankX+Math.cos(a)*11,oz=Math.sin(a)*11;
