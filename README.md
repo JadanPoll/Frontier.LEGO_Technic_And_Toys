@@ -1,5 +1,7 @@
 # Frontier LEGO Technic and Toys
 
+> **Project Thesis:** Be the **Scratch (`scratch.mit.edu`) of the world, but for engineers** — an effortlessly playful, visual, kid-friendly 3D workbench where anyone can snap real mechanisms together, blow them apart to see how they work, and watch them come alive without reading a manual.
+
 A course explorer and engineering workbench for studying LEGO construction, mechanisms, and build sequences.
 
 ## Current slice: Compose

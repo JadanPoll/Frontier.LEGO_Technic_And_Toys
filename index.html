@@ -5,59 +5,124 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>LEGO Engineering · Workbench</title>
 <style>
-:root{color-scheme:light;--ink:#1e2a36;--muted:#627181;--line:#d7dfe6;--paper:#f4f7f9;--panel:#fff;--blue:#1267d6;--blue-pale:#e9f2ff;--orange:#ffb23f;--green:#137e62}
-*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.4 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+:root{color-scheme:light;--ink:#1c2836;--muted:#617182;--line:#dbe3ea;--paper:#f2f6fa;--panel:#fff;--blue:#1570ef;--blue-pale:#e8f2ff;--orange:#ff7a00;--orange-pale:#fff2e5;--green:#12b76a;--red:#e53935}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:13px/1.35 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overflow:hidden}
 input,textarea,pre,.diag-text{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
-header{height:58px;display:flex;align-items:center;gap:14px;padding:0 18px;background:#fff;border-bottom:1px solid var(--line)}
-.logo{width:28px;height:28px;border-radius:8px;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:800}
-.title{font-size:15px;font-weight:750}.tag{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:3px 7px;border-radius:99px}.release-badge{display:inline-flex;align-items:center;min-height:30px;padding:5px 10px;border-radius:999px;background:#17243a;color:#fff;border-color:#17243a;font-size:12px;font-weight:750;letter-spacing:.01em;text-decoration:none;white-space:nowrap}.release-badge[data-state="current"]{background:#1267d6;border-color:#1267d6}.release-badge[data-state="offline"]{background:#566474;border-color:#566474}
-.spacer{flex:1}.topbutton,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:white;padding:8px 11px;cursor:pointer}.topbutton:hover,button:hover{border-color:#9aabba;background:#f8fafb}button.primary{background:var(--blue);border-color:var(--blue);color:white;font-weight:650}.topbutton:active,button:active{transform:translateY(1px)}
-main{display:grid;grid-template-columns:250px minmax(320px,1fr) 250px;height:calc(100dvh - 58px);min-height:480px}
-aside{background:var(--panel);overflow:auto}.left{border-right:1px solid var(--line);padding:16px 13px}.right{border-left:1px solid var(--line);padding:16px}
-h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;margin:2px 0 12px}
-.part-filters{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 9px}.part-filters button{padding:5px 7px;font-size:10px;color:var(--muted)}.part-filters button.active{background:var(--blue-pale);border-color:#7eafe9;color:#084fa9}
-.explode-pill{display:flex;align-items:center;gap:6px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:11px;color:var(--muted);white-space:nowrap}
-.explode-pill input[type=range]{width:66px;accent-color:var(--blue)}
-.collision-pill{margin:8px 0;padding:6px 9px;border-radius:8px;font-size:11px;font-weight:650;border:1px solid #d4e8dc;background:#edf8f2;color:#12684b}
-.collision-pill.warn{border-color:#f1b8b5;background:#fff1f0;color:#b42318}
-.bom-list{display:grid;gap:4px;margin-top:6px;font-size:11px}
-.bom-row{display:flex;justify-content:space-between;gap:6px;padding:4px 7px;border-radius:6px;background:#f4f7f9;color:var(--ink)}
+header{height:46px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#fff;border-bottom:1px solid var(--line)}
+.logo{width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,#1570ef,#3b82f6);color:#fff;display:grid;place-items:center;font-weight:850;font-size:15px;box-shadow:0 2px 6px #1570ef33;flex:none}
+.title{font-size:14px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+.spacer{flex:1}
+button,.topbutton{font:inherit;color:inherit;border:1px solid var(--line);border-radius:9px;background:#fff;padding:6px 9px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:32px;transition:transform .08s,background .12s,border-color .12s}
+button:hover,.topbutton:hover{border-color:#b2c0cd;background:#f7fafe}
+button:active,.topbutton:active{transform:scale(.96)}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+button.primary:hover{background:#125fd1}
+.icon-btn{width:32px;min-width:32px;height:32px;padding:0;font-size:14px}
+.release-badge{display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:3px 9px;border-radius:999px;background:#eef3f8;border:1px solid var(--line);color:var(--muted);font-size:11px;font-weight:700;text-decoration:none;white-space:nowrap;cursor:pointer}
+.release-badge::before{content:"";width:7px;height:7px;border-radius:50%;background:#98a2b3;flex:none}
+.release-badge[data-state="current"]::before{background:var(--green);box-shadow:0 0 0 2px #12b76a33}
+.release-badge[data-state="offline"]::before{background:#f59e0b}
+.collision-pill{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;border:1px solid #f4b4b2;background:#fff1f0;color:#c62828;white-space:nowrap}
+.collision-pill:not(.warn){display:none}
+.bom-menu{position:relative}
+.bom-menu>summary{list-style:none;display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 9px;border:1px solid var(--line);border-radius:9px;background:#fff;cursor:pointer;font-size:11px;font-weight:750;color:var(--ink);white-space:nowrap}
+.bom-menu>summary::-webkit-details-marker{display:none}
+.bom-popover{position:absolute;right:0;top:calc(100% + 6px);min-width:190px;max-height:260px;overflow:auto;padding:9px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px #14233628;z-index:20}
+.bom-popover strong{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:6px}
+.bom-list{display:grid;gap:4px;font-size:11px}
+.bom-row{display:flex;justify-content:space-between;gap:8px;padding:4px 7px;border-radius:7px;background:#f4f7fa}
 .bom-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bom-row b{color:var(--blue);font-variant-numeric:tabular-nums}
-.preset-btn{width:100%;text-align:left;font-size:11px;padding:6px 9px;white-space:nowrap}
-.mech-banner{position:absolute;bottom:12px;right:12px;z-index:3;display:flex;align-items:center;gap:8px;padding:6px 10px;background:#fffffff0;border:1px solid #cbd8e3;border-radius:10px;box-shadow:0 6px 20px #192d411c;font-size:11px;color:var(--ink)}
-.mech-banner button{padding:5px 9px;font-size:11px}
-.mech-banner[hidden]{display:none!important}
-.catalog{display:grid;gap:8px}
-.part{display:grid;grid-template-columns:54px 1fr;gap:10px;align-items:center;text-align:left;padding:8px;border:1px solid var(--line);border-radius:10px}
-.part.selected{border:2px solid var(--blue);background:var(--blue-pale);padding:7px}
-.part svg{width:50px;height:38px;background:#f0f3f6;border-radius:7px}
-.part strong{display:block;font-size:12px}.part small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
-.hint{font-size:11px;color:var(--muted);margin:11px 3px 0}
-.workspace{position:relative;min-width:0;overflow:hidden;background:radial-gradient(ellipse at 48% 40%,#fff 0,#f2f6f8 72%)}
-#viewport{position:absolute;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}
-.toolbar{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:6px;background:#ffffffed;border:1px solid var(--line);border-radius:11px;box-shadow:0 5px 18px #192d4112;z-index:2}.tool-menu{position:relative;font-size:12px}.tool-menu summary{list-style:none;display:grid;place-items:center;min-height:34px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:white;cursor:pointer;white-space:nowrap}.tool-menu summary::-webkit-details-marker{display:none}.tool-popover{position:absolute;right:0;top:calc(100% + 7px);display:grid;grid-template-columns:repeat(2,max-content);gap:7px;padding:9px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 26px #192d4128;z-index:5}.tool-popover label{display:grid;gap:3px;color:var(--muted);font-size:10px}.tool-popover select{min-height:34px;border:1px solid var(--line);border-radius:7px;background:#fff;padding:5px 7px;font:inherit;color:var(--ink)}
-.toolbar button{padding:7px 9px;font-size:12px;white-space:nowrap}.toolbar button.active{background:var(--blue-pale);border-color:#7eafe9;color:#084fa9}
-.canvasnote{position:absolute;bottom:12px;left:12px;background:#ffffffdf;border:1px solid var(--line);border-radius:9px;padding:7px 9px;color:var(--muted);font-size:11px;pointer-events:none}
-.status{position:absolute;top:68px;left:14px;padding:7px 10px;background:#fff;border:1px solid var(--line);border-radius:9px;color:var(--muted);font-size:11px;pointer-events:none;max-width:250px}
-.library-status{margin:10px 3px 0;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--muted);font-size:11px}.inspect-empty{color:var(--muted);font-size:12px;padding:12px 0}
-.field{margin:12px 0}.field label{display:block;font-size:11px;color:var(--muted);margin-bottom:5px}.field input{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;font:inherit}
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}.actions button{font-size:12px;padding:8px 5px}
-.stats{display:grid;grid-template-columns:1fr auto;gap:6px;padding:12px 0;border-top:1px solid var(--line);font-size:12px}.stats span{color:var(--muted)}
-.note{border-top:1px solid var(--line);margin-top:15px;padding-top:12px;color:var(--muted);font-size:11px}
-.footer{display:flex;gap:6px;margin-top:18px}.footer button{flex:1;font-size:11px}
-.motion-hud{position:absolute;z-index:4;top:68px;right:12px;width:min(330px,calc(100% - 24px));padding:9px;background:#fffffff2;border:1px solid #cbd8e3;border-radius:12px;box-shadow:0 8px 26px #192d4124;color:var(--ink);font-size:11px}.motion-head,.motion-controls,.motion-foot{display:flex;align-items:center;gap:7px}.motion-controls{flex-wrap:wrap}.motion-head{justify-content:space-between;margin-bottom:7px}.motion-title{font-weight:750}.motion-hud button{padding:6px 8px;font-size:11px}.motion-hud label{display:flex;align-items:center;gap:5px;color:var(--muted);white-space:nowrap}.motion-hud input[type=range]{width:90px;accent-color:var(--blue)}.motion-foot{justify-content:space-between;margin-top:7px}.motion-hud select{font:inherit;border:1px solid var(--line);border-radius:6px;background:#fff;padding:4px;color:var(--ink)}
-.selection-hud{position:absolute;z-index:3;top:68px;left:12px;max-width:min(310px,calc(100% - 24px));padding:8px;background:#fffffff2;border:1px solid #cbd8e3;border-radius:11px;box-shadow:0 8px 24px #192d4120;font-size:11px}
-.selection-head,.selection-actions{display:flex;align-items:center;gap:6px}.selection-head{justify-content:space-between;margin-bottom:6px}.selection-name{font-weight:750;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.selection-hud button{padding:6px 8px;font-size:11px}.selection-hud details{position:relative}.selection-hud details>summary{list-style:none;border:1px solid var(--line);border-radius:8px;background:#fff;padding:6px 8px;cursor:pointer}.selection-hud details>summary::-webkit-details-marker{display:none}.selection-more{position:absolute;top:calc(100% + 5px);right:0;display:grid;gap:5px;padding:7px;background:white;border:1px solid var(--line);border-radius:9px;box-shadow:0 8px 22px #192d4120}.selection-meta{color:var(--muted);font-size:10px;margin-top:5px}
-.overlap-picker{position:absolute;z-index:8;width:min(250px,calc(100% - 16px));max-height:min(320px,55%);overflow:auto;padding:9px;background:#fff;border:1px solid #cbd8e3;border-radius:11px;box-shadow:0 12px 34px #192d4138}.overlap-picker strong{display:block;margin:1px 2px 7px;font-size:11px}.overlap-list{display:grid;gap:5px}.overlap-list button{text-align:left;white-space:normal}.overlap-close{margin-top:7px;width:100%;font-size:11px}
-#loadfile{display:none}.diag-dialog{width:min(680px,calc(100vw - 24px));max-height:calc(100dvh - 28px);padding:0;border:1px solid var(--line);border-radius:14px;color:var(--ink);box-shadow:0 20px 60px #14233640}.diag-dialog::backdrop{background:#17243a66;backdrop-filter:blur(2px)}.diag-body{padding:16px}.diag-title{font-weight:750;font-size:16px}.diag-status{margin:8px 0;color:var(--muted);font-size:12px}.diag-text{width:100%;height:min(48vh,360px);resize:vertical;border:1px solid var(--line);border-radius:8px;padding:10px;background:#f6f8fa;color:var(--ink);font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}.diag-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:9px;flex-wrap:wrap}
-@media(max-width:850px){main{grid-template-columns:205px minmax(280px,1fr)}.right{display:none}.toolbar{max-width:calc(100% - 20px);flex-wrap:wrap}.status{top:116px}}
-@media(max-width:560px){.part-filters{gap:4px}.part-filters button{font-size:9px;padding:5px}.selection-hud{top:8px;right:8px;left:auto}.selection-name{max-width:128px}.selection-actions{gap:4px}.selection-hud button,.selection-hud details>summary{font-size:10px;padding:6px}.overlap-picker{max-height:45%}header{height:52px;padding:0 10px}.tag:not(.release-badge){display:none}.release-badge{font-size:11px;min-height:28px;padding:4px 7px}.topbutton{font-size:11px;padding:7px}.title{font-size:13px}main{height:calc(100dvh - 52px);grid-template-columns:132px minmax(0,1fr)}.left{padding:12px 7px}.part{grid-template-columns:1fr;text-align:center;gap:4px;padding:6px}.part.selected{padding:5px}.part svg{margin:auto}.part strong{font-size:10px}.part small{font-size:9px}.toolbar{top:auto;bottom:44px;max-width:calc(100% - 12px);overflow-x:auto;overflow-y:visible;left:6px;right:6px;transform:none;justify-content:flex-start;flex-wrap:nowrap}.tool-popover{position:fixed;right:10px;bottom:94px;top:auto}.library-status{font-size:9px;padding:6px}.toolbar button,.toolbar select{font-size:10px;padding:7px}.toolbar select{min-height:34px;border:1px solid var(--line);border-radius:7px;background:#fff}.step-label{white-space:nowrap;font-size:10px;color:var(--muted)}.status{top:8px;left:8px;max-width:155px;font-size:10px}.canvasnote{bottom:8px;left:7px;font-size:9px}.hint{font-size:10px}}
-
-.file-actions{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}.file-actions .topbutton{border:0;border-radius:0}.file-actions .topbutton+ .topbutton{border-left:1px solid var(--line)}.diagnostic-icon{width:38px;min-width:38px;padding:6px;font-size:17px}
-.compact-pair,.stepper{display:flex;align-items:center;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}.compact-pair button,.stepper button{min-width:36px;border:0;border-radius:0;padding:7px 9px}.compact-pair button+button,.stepper>*+*{border-left:1px solid var(--line)}.stepper .step-label{min-width:46px;text-align:center;padding:0 7px;white-space:nowrap;font-size:11px;font-variant-numeric:tabular-nums}.stepper button{font-size:16px}
-.direction-pad{display:grid;grid-template-columns:repeat(3,40px);grid-template-rows:repeat(3,40px);gap:2px;flex:none}.direction-pad button{width:40px;height:40px;padding:0;font-size:18px;border-radius:8px;touch-action:manipulation}.pad-up{grid-column:2;grid-row:1}.pad-left{grid-column:1;grid-row:2}.pad-mark{grid-column:2;grid-row:2;display:grid;place-items:center;color:#9aa8b5;font-size:16px}.pad-right{grid-column:3;grid-row:2}.pad-down{grid-column:2;grid-row:3}.selection-body{display:flex;align-items:center;gap:8px}.selection-tools{display:grid;grid-template-columns:auto auto;align-items:center;gap:5px}.selection-tools>button{white-space:nowrap}.rotate-control{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}.rotate-control button{min-width:31px;height:34px;padding:0 7px;border:0;border-radius:0}.rotate-control button+button{border-left:1px solid var(--line)}.rotate-control button.active{background:var(--blue-pale);color:#084fa9}.selection-more{min-width:100px}.selection-hud{max-width:min(330px,calc(100% - 24px))}.selection-hud details>summary{min-width:36px;text-align:center;font-weight:700;letter-spacing:1px}
-.motion-settings{position:relative}.motion-settings>summary{list-style:none;width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--line);border-radius:7px;background:#fff;cursor:pointer;font-size:16px}.motion-settings>summary::-webkit-details-marker{display:none}.motion-options{position:absolute;right:0;top:calc(100% + 6px);display:grid;gap:6px;padding:8px;background:#fff;border:1px solid var(--line);border-radius:9px;box-shadow:0 7px 20px #192d4124;z-index:5}.motion-options label{justify-content:space-between}.motion-options select{min-height:30px}.pose-control{flex:1;min-width:60px}.motion-hud input[type=range]{width:100%;min-width:60px}.motion-foot{font-size:10px}.part-filters select{width:100%;height:34px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:inherit}.part{grid-template-columns:38px minmax(0,1fr);min-height:44px;padding:5px 7px;gap:7px}.part.selected{padding:4px 6px}.part svg{width:36px;height:30px}.part strong{font-size:11px;line-height:1.2}.detail-text{margin-top:4px;color:var(--muted);font-size:11px}.visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
-@media(max-width:560px){.selection-body{gap:5px}.direction-pad{grid-template-columns:repeat(3,36px);grid-template-rows:repeat(3,36px)}.direction-pad button{width:36px;height:36px}.selection-tools{gap:4px}.rotate-control button{min-width:27px;height:32px;padding:0 5px}.selection-hud{max-width:min(290px,calc(100% - 16px))}.part{grid-template-columns:1fr;text-align:center;gap:3px;padding:5px 3px;min-height:48px}.part.selected{padding:4px 2px}.part svg{margin:auto}.part strong{font-size:10px}.part small{display:none}.motion-hud{width:min(290px,calc(100% - 16px))}.file-actions .topbutton{padding:7px 8px}.stepper .step-label{display:inline}}
+.file-actions{display:flex;align-items:center;gap:4px}
+main{display:grid;grid-template-columns:86px minmax(0,1fr);height:calc(100dvh - 46px);min-height:420px}
+aside.left{background:#fff;border-right:1px solid var(--line);padding:8px 6px;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:6px}
+.part-filters select{width:100%;height:28px;padding:2px 4px;border:1px solid var(--line);border-radius:7px;background:#f6f9fc;color:var(--ink);font:700 10px system-ui,sans-serif}
+.catalog{display:grid;gap:5px}
+.part{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;min-height:54px;padding:4px 2px;border:1px solid transparent;border-radius:10px;background:#f5f8fb;cursor:pointer;position:relative}
+.part:hover{background:#ebf2fa;border-color:#c6d7eb}
+.part.selected{border:2px solid var(--blue);background:var(--blue-pale);box-shadow:0 2px 8px #1570ef22}
+.part svg{width:46px;height:30px;display:block}
+.part strong{font-size:9px;font-weight:750;color:#415264;line-height:1.1;text-align:center;max-width:68px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.workspace{position:relative;min-width:0;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#fff 0,#eaf1f8 78%)}
+#viewport{position:absolute;inset:0}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.toolbar{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:5px;padding:5px;background:#fffffff0;backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:13px;box-shadow:0 6px 22px #14233616;z-index:5;max-width:calc(100% - 16px)}
+.compact-pair,.stepper{display:flex;align-items:center;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
+.compact-pair button,.stepper button{min-width:30px;min-height:30px;border:0;border-radius:0;padding:0 7px;font-size:14px}
+.compact-pair button+button,.stepper>*+*{border-left:1px solid var(--line)}
+.stepper .step-label{min-width:44px;text-align:center;padding:0 6px;white-space:nowrap;font-size:11px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.stepper button.active{background:var(--blue-pale);color:var(--blue)}
+.tool-menu{position:relative}
+.tool-menu>summary{list-style:none;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:32px;min-height:32px;padding:0 9px;border:1px solid var(--line);border-radius:9px;background:#fff;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap}
+.tool-menu>summary::-webkit-details-marker{display:none}
+.tool-menu[open]>summary,.tool-menu.active>summary{background:var(--orange-pale);border-color:#ffbe85;color:#c25200}
+.tool-popover{position:absolute;right:0;top:calc(100% + 7px);display:grid;gap:6px;padding:9px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px #14233626;z-index:12;min-width:170px}
+.tool-popover label{display:grid;gap:4px;color:var(--muted);font-size:10px;font-weight:700}
+.tool-popover select{min-height:32px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:4px 7px;font:inherit;color:var(--ink)}
+.explode-popover{min-width:190px}
+.explode-row{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--ink)}
+.explode-row input[type=range]{flex:1;accent-color:var(--orange)}
+.preset-btn{width:100%;justify-content:flex-start;font-size:12px;font-weight:650;padding:7px 10px;white-space:nowrap;border-radius:8px}
+.status{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);padding:6px 12px;background:#1c2836e8;color:#fff;border-radius:999px;font-size:11px;font-weight:600;pointer-events:none;white-space:nowrap;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis;z-index:6;transition:opacity .28s ease;box-shadow:0 6px 18px #14233630}
+.status.fade{opacity:0}
+.selection-hud{position:absolute;z-index:6;left:12px;bottom:12px;padding:8px;background:#fffffff2;backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 28px #14233624;font-size:11px}
+.selection-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.selection-name{font-weight:800;font-size:12px;max-width:155px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.selection-body{display:flex;align-items:center;gap:8px}
+.direction-pad{display:grid;grid-template-columns:repeat(3,34px);grid-template-rows:repeat(3,34px);gap:2px;flex:none}
+.direction-pad button{width:34px;height:34px;min-height:34px;padding:0;border-radius:8px;background:#f4f7fa;border:1px solid var(--line);touch-action:manipulation}
+.pad-up{grid-column:2;grid-row:1}.pad-left{grid-column:1;grid-row:2}.pad-mark{grid-column:2;grid-row:2;display:grid;place-items:center;color:#9aa8b5;font-size:13px}.pad-right{grid-column:3;grid-row:2}.pad-down{grid-column:2;grid-row:3}
+.selection-tools{display:grid;gap:5px}
+.rotate-control{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
+.rotate-control button{min-width:28px;min-height:30px;padding:0 6px;border:0;border-radius:0;font-size:11px;font-weight:800}
+.rotate-control button+button{border-left:1px solid var(--line)}
+.rotate-control [data-rotate-axis="x"]{color:#d92d20}
+.rotate-control [data-rotate-axis="y"]{color:#099250}
+.rotate-control [data-rotate-axis="z"]{color:#1570ef}
+.rotate-control button.active{background:#f0f4f8}
+.selection-row{display:flex;gap:5px;align-items:center}
+.selection-more{display:flex;gap:5px}
+.selection-more button{padding:0 8px;min-height:30px;font-size:11px}
+.selection-meta{color:var(--muted);font-size:10px;margin-top:5px}
+.motion-hud,.mech-banner{position:absolute;z-index:6;bottom:12px;right:12px;padding:8px 10px;background:#fffffff2;backdrop-filter:blur(8px);border:1px solid #ffd2a6;border-radius:14px;box-shadow:0 10px 28px #14233622;color:var(--ink);font-size:11px}
+.motion-hud{width:min(280px,calc(100% - 24px))}
+.motion-head,.motion-controls,.motion-foot{display:flex;align-items:center;gap:6px}
+.motion-head{justify-content:space-between;margin-bottom:6px}
+.motion-title{font-weight:800;font-size:11px}
+.motion-hud button,.mech-banner button{min-height:28px;padding:0 9px;font-size:11px;border-radius:8px}
+.motion-hud input[type=range]{flex:1;min-width:60px;accent-color:var(--orange)}
+.motion-foot{justify-content:space-between;margin-top:4px;font-size:10px;color:var(--muted)}
+.motion-settings{position:relative}
+.motion-settings>summary{list-style:none;width:28px;height:28px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
+.motion-settings>summary::-webkit-details-marker{display:none}
+.motion-options{position:absolute;right:0;bottom:calc(100% + 6px);display:grid;gap:6px;padding:8px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 22px #14233624;z-index:12}
+.motion-options label{display:flex;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap}
+.mech-banner{display:flex;align-items:center;gap:8px}
+.mech-banner button.primary{background:var(--orange);border-color:var(--orange)}
+.mech-banner[hidden],.motion-hud[hidden],.selection-hud[hidden]{display:none!important}
+.pose-control{flex:1;display:flex;align-items:center}
+.overlap-picker{position:absolute;z-index:10;width:min(230px,calc(100% - 16px));max-height:50%;overflow:auto;padding:9px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 34px #14233630}
+.overlap-picker strong{display:block;margin:1px 2px 7px;font-size:11px}
+.overlap-list{display:grid;gap:4px}
+.overlap-list button{justify-content:flex-start;text-align:left;white-space:normal}
+.overlap-close{margin-top:6px;width:100%;font-size:11px}
+#loadfile{display:none}
+.diag-dialog{width:min(680px,calc(100vw - 24px));max-height:calc(100dvh - 28px);padding:0;border:1px solid var(--line);border-radius:14px;color:var(--ink);box-shadow:0 20px 60px #14233640}
+.diag-dialog::backdrop{background:#17243a66;backdrop-filter:blur(2px)}
+.diag-body{padding:16px}.diag-title{font-weight:800;font-size:15px}.diag-status{margin:6px 0 8px;color:var(--muted);font-size:12px}
+.diag-text{width:100%;height:min(48vh,360px);resize:vertical;border:1px solid var(--line);border-radius:8px;padding:10px;background:#f6f8fa;color:var(--ink);font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
+.diag-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:9px;flex-wrap:wrap}
+.visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+@media(max-width:560px){
+ .title{display:none}
+ main{grid-template-columns:72px minmax(0,1fr)}
+ .part{min-height:48px}
+ .part svg{width:40px;height:26px}
+ .selection-hud{left:8px;bottom:8px;padding:6px}
+ .direction-pad{grid-template-columns:repeat(3,30px);grid-template-rows:repeat(3,30px)}
+ .direction-pad button{width:30px;height:30px;min-height:30px}
+ .motion-hud,.mech-banner{right:8px;bottom:8px}
+}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js"}}
@@ -128,56 +193,76 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 </head>
 <body>
 <header>
-  <div class="logo">L</div><div class="title">LEGO Engineering · Workbench</div>
-  <span class="tag">A · Compose</span><a id="version" class="tag release-badge" href="https://github.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/commits/main" aria-live="polite">v0.11.0 · checking</a>
+  <div class="logo">L</div><div class="title">LEGO Workbench</div>
+  <a id="version" class="release-badge" href="#" title="Open diagnostics" aria-live="polite">v0.11.0</a>
   <div class="spacer"></div>
-  <div class="file-actions"><button id="save" class="topbutton" title="Save model">↓ Save</button><button id="load" class="topbutton" title="Open model">↗ Open</button></div><button id="diagnostics" class="topbutton diagnostic-icon" title="Workbench diagnostics" aria-label="Workbench diagnostics">ⓘ</button><input id="loadfile" type="file" accept=".json,application/json">
+  <div id="collisionBanner" class="collision-pill" aria-live="polite"></div>
+  <details class="bom-menu" id="bomMenu"><summary title="Parts list">📦 <span id="bomCount">0</span></summary><div class="bom-popover"><strong>Parts List</strong><div id="bomList" class="bom-list"></div></div></details>
+  <div class="file-actions"><button id="save" class="icon-btn" title="Save model (.lbl.json)" aria-label="Save model">↓</button><button id="load" class="icon-btn" title="Open model (.lbl.json)" aria-label="Open model">↗</button></div>
+  <button id="diagnostics" class="visually-hidden" aria-hidden="true" tabindex="-1">Diagnostics</button>
+  <input id="loadfile" type="file" accept=".json,application/json">
 </header>
 <main>
-  <aside class="left">
-    <h2>Parts browser</h2>
+  <aside class="left" aria-label="Parts rail">
     <div id="partFilters" class="part-filters" aria-label="Filter parts"></div>
     <div id="catalog" class="catalog"></div>
-    <p class="hint">Choose a part, then tap the workbench to place it. LDraw geometry loads from a pinned library snapshot.</p>
-    <div id="libraryStatus" class="library-status">LDraw: loading library metadata…</div>
   </aside>
   <section class="workspace">
     <div id="viewport"></div>
     <div class="toolbar">
-      <button id="selectTool" class="active" title="Select or place">⌖</button>
-      <span class="compact-pair" aria-label="Build history"><button id="undo" disabled title="Undo">↶</button><button id="redo" disabled title="Redo">↷</button></span>
-      <span class="stepper" aria-label="Build steps"><button id="stepPrev" title="Previous step">‹</button><span id="stepLabel" class="step-label">Step 1</span><button id="stepNext" title="Next step">›</button><button id="stepPreview" title="Preview build sequence">Preview</button></span>
-      <label class="explode-pill" title="Explode / blow-up diagram view"><span>Explode</span><input id="explodeSlider" type="range" min="0" max="100" value="0" aria-label="Explode view"><b id="explodeVal">0%</b></label>
-      <details id="presetsMenu" class="tool-menu"><summary>Presets</summary><div class="tool-popover" style="grid-template-columns:1fr;min-width:195px">
-        <button class="preset-btn" data-preset="rack-pinion">⚙ Rack &amp; Pinion (Live)</button>
-        <button class="preset-btn" data-preset="gear-train">⚙ 3:1 Gear Train (Live)</button>
-        <button class="preset-btn" data-preset="hinge-arm">⟐ Twin-Beam Hinge (Live)</button>
-        <button class="preset-btn" data-preset="starter">• Starter: Pinned Beam</button>
+      <button id="selectTool" class="visually-hidden" aria-hidden="true" tabindex="-1">Select</button>
+      <span class="compact-pair" aria-label="History"><button id="undo" disabled title="Undo">↶</button><button id="redo" disabled title="Redo">↷</button></span>
+      <span class="stepper" aria-label="Steps"><button id="stepPrev" title="Previous step">‹</button><span id="stepLabel" class="step-label">1</span><button id="stepNext" title="Next step">›</button><button id="stepPreview" title="Step preview" aria-label="Preview build steps">👁</button></span>
+      <details id="explodeMenu" class="tool-menu"><summary title="Explode / blow-up view" aria-label="Explode view">💥</summary><div class="tool-popover explode-popover"><div class="explode-row"><span>Explode</span><input id="explodeSlider" type="range" min="0" max="100" value="0" aria-label="Explode view"><b id="explodeVal">0%</b></div></div></details>
+      <details id="presetsMenu" class="tool-menu"><summary title="Starter builds & live mechanisms" aria-label="Presets">★</summary><div class="tool-popover">
+        <button class="preset-btn" data-preset="rack-pinion">⚙ Rack &amp; Pinion</button>
+        <button class="preset-btn" data-preset="gear-train">⚙ 3:1 Gear Train</button>
+        <button class="preset-btn" data-preset="hinge-arm">⟐ Twin-Beam Hinge</button>
+        <button class="preset-btn" data-preset="starter">• Pinned Beam</button>
       </div></details>
-      <details id="moreTools" class="tool-menu"><summary>Tools</summary><div class="tool-popover">
-        <label>Plane <select id="workPlane" aria-label="Work plane"><option value="XZ">XZ plane</option><option value="XY">XY plane</option><option value="YZ">YZ plane</option></select></label>
-        <button id="focusSelection">Focus</button><button id="home">Reset view</button><button id="clear">Clear build</button>
+      <details id="moreTools" class="tool-menu"><summary title="More tools" aria-label="More tools">⋯</summary><div class="tool-popover">
+        <label>Plane <select id="workPlane" aria-label="Work plane"><option value="XZ">XZ</option><option value="XY">XY</option><option value="YZ">YZ</option></select></label>
+        <button id="focusSelection">Focus</button><button id="home">Reset view</button><button id="clear">Clear</button>
       </div></details>
     </div>
-    <div id="status" class="status">Choose a part, then tap the grid to place it.</div>
+    <div id="status" class="status fade">Ready</div>
+    <div id="libraryStatus" class="visually-hidden"></div>
+    <div id="inspector" class="visually-hidden"></div>
+    <div id="workbenchNote" class="visually-hidden"></div>
     <div id="motionHud" class="motion-hud" hidden>
-      <div class="motion-head"><span id="motionTitle" class="motion-title">Pivot motion</span><button id="motionClear" aria-label="Remove motion" title="Remove this motion">×</button></div>
-      <div class="motion-controls"><button id="motionToggle" class="primary" title="Play or pause">▶</button><label class="pose-control"><span class="visually-hidden">Pose</span><input id="motionAngle" type="range" min="-90" max="90" step="1" value="0"></label><button id="motionAddPose" title="Add this pose to the motion chain">＋</button><details id="motionSettings" class="motion-settings"><summary title="Motion range and speed">⚙</summary><div class="motion-options"><label>Range <select id="motionRange"><option value="30">±30°</option><option value="45" selected>±45°</option><option value="90">±90°</option></select></label><label>Speed <select id="motionSpeed"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div></details></div>
-      <div class="motion-foot"><span id="motionFrameCount"></span><span>Drag the pose to set an angle</span></div>
+      <div class="motion-head"><span id="motionTitle" class="motion-title">Motion</span><button id="motionClear" aria-label="Remove motion" title="Remove">×</button></div>
+      <div class="motion-controls"><button id="motionToggle" class="primary" title="Play or pause">▶</button><label class="pose-control"><span class="visually-hidden">Pose</span><input id="motionAngle" type="range" min="-90" max="90" step="1" value="0"></label><button id="motionAddPose" title="Save pose">＋</button><details id="motionSettings" class="motion-settings"><summary title="Settings">⚙</summary><div class="motion-options"><label>Range <select id="motionRange"><option value="30">±30°</option><option value="45" selected>±45°</option><option value="90">±90°</option></select></label><label>Speed <select id="motionSpeed"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div></details></div>
+      <div class="motion-foot"><span id="motionFrameCount"></span></div>
     </div>
     <div id="selectionHud" class="selection-hud" hidden>
-      <div class="selection-head"><span id="selectionName" class="selection-name"></span><button id="selectionClose" title="Deselect" aria-label="Deselect">×</button></div>
-      <div class="selection-body"><div class="direction-pad" aria-label="Move selected part, snapped to grid"><button class="pad-up" data-move="0,1" title="Move up">↑</button><button class="pad-left" data-move="-1,0" title="Move left">←</button><span class="pad-mark" aria-hidden="true">✥</span><button class="pad-right" data-move="1,0" title="Move right">→</button><button class="pad-down" data-move="0,-1" title="Move down">↓</button></div><div class="selection-tools"><div class="rotate-control" aria-label="Rotate selected part"><button data-rotate-axis="x" title="Rotate around X">X</button><button data-rotate-axis="y" class="active" title="Rotate around Y">Y</button><button data-rotate-axis="z" title="Rotate around Z">Z</button><button id="selectionRotate" title="Rotate 90 degrees">↻</button></div><button id="selectionAnimate" class="primary" title="Preview pivot motion">▶ Animate</button><details><summary>•••</summary><div class="selection-more"><button id="duplicate">Duplicate</button><button id="delete">Delete</button></div></details></div></div><select id="rotateAxis" class="visually-hidden" tabindex="-1" aria-hidden="true"><option value="y">Y</option><option value="x">X</option><option value="z">Z</option></select><div id="selectionMeta" class="selection-meta"></div>
+      <div class="selection-head"><span id="selectionName" class="selection-name"></span><button id="selectionClose" class="icon-btn" style="width:24px;min-width:24px;height:24px;min-height:24px" title="Done" aria-label="Deselect">×</button></div>
+      <div class="selection-body">
+        <div class="direction-pad" aria-label="Move part">
+          <button class="pad-up" data-move="0,1" aria-label="Up"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 3l6 8H2z"/></svg></button>
+          <button class="pad-left" data-move="-1,0" aria-label="Left"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 8l8-6v12z"/></svg></button>
+          <span class="pad-mark" aria-hidden="true">✥</span>
+          <button class="pad-right" data-move="1,0" aria-label="Right"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M13 8L5 2v12z"/></svg></button>
+          <button class="pad-down" data-move="0,-1" aria-label="Down"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 13l-6-8h12z"/></svg></button>
+        </div>
+        <div class="selection-tools">
+          <div class="rotate-control" aria-label="Rotate">
+            <button data-rotate-axis="x" title="Rotate X">X</button>
+            <button data-rotate-axis="y" class="active" title="Rotate Y">Y</button>
+            <button data-rotate-axis="z" title="Rotate Z">Z</button>
+            <button id="selectionRotate" title="Rotate 90°">↻</button>
+          </div>
+          <div class="selection-row">
+            <button id="selectionAnimate" class="primary" title="Animate">▶</button>
+            <div class="selection-more"><button id="duplicate" title="Duplicate">⧉</button><button id="delete" title="Delete">🗑</button></div>
+          </div>
+        </div>
+      </div>
+      <select id="rotateAxis" class="visually-hidden" tabindex="-1" aria-hidden="true"><option value="y">Y</option><option value="x">X</option><option value="z">Z</option></select>
+      <div id="selectionMeta" class="selection-meta"></div>
     </div>
-    <div id="mechBanner" class="mech-banner" hidden><button id="mechToggle" class="primary">❚❚ Pause</button><span id="mechReadout">Mechanism live</span></div>
+    <div id="mechBanner" class="mech-banner" hidden><button id="mechToggle" class="primary">❚❚</button><span id="mechReadout">Live</span></div>
     <div id="overlapPicker" class="overlap-picker" hidden></div>
-    <div class="canvasnote">↕ Drag snaps to grid · empty canvas orbits · hold to choose overlaps</div>
   </section>
-  <aside class="right">
-    <h2>Selection</h2><div id="collisionBanner" class="collision-pill">✓ No overlaps detected</div><div id="inspector" class="inspect-empty">Select a part in the workbench to inspect it.</div>
-    <div class="note" id="bomSection"><strong>Parts List (BOM)</strong><div id="bomList" class="bom-list"></div></div>
-    <div class="note" id="workbenchNote"><strong>LDraw Workbench</strong><br>Loads real LDraw geometry from a pinned snapshot when online, with schematic fallbacks offline.</div>
-  </aside>
 </main>
 <dialog id="diagDialog" class="diag-dialog" aria-labelledby="diagTitle">
   <div class="diag-body">
@@ -413,7 +498,8 @@ const motionEndMaterial=new THREE.MeshBasicMaterial({color:0xff9d2e,depthTest:fa
 const motionEnds=[new THREE.Mesh(new THREE.SphereGeometry(2.1,10,8),motionEndMaterial),new THREE.Mesh(new THREE.SphereGeometry(2.1,10,8),motionEndMaterial)];for(const end of motionEnds){end.renderOrder=22;motionGhost.add(end)}scene.add(motionGhost);
 const statusEl=document.querySelector("#status"), inspector=document.querySelector("#inspector"), libraryStatus=document.querySelector("#libraryStatus");
 const recentErrors=[];window.addEventListener("error",e=>{recentErrors.push({type:"error",message:e.message,at:new Date().toISOString()});if(recentErrors.length>20)recentErrors.shift()});window.addEventListener("unhandledrejection",e=>{recentErrors.push({type:"rejection",message:String(e.reason),at:new Date().toISOString()});if(recentErrors.length>20)recentErrors.shift()});
-function msg(s){statusEl.textContent=s}
+let toastTimer=0;
+function msg(s){statusEl.textContent=s;statusEl.classList.remove("fade");clearTimeout(toastTimer);toastTimer=setTimeout(()=>statusEl.classList.add("fade"),2200);}
 function beamGeometry(n){
  const len=(n-1)*pitch+16,w=16,r=5.6,s=new THREE.Shape();
  s.moveTo(-len/2+r,-w/2);s.lineTo(len/2-r,-w/2);s.quadraticCurveTo(len/2,-w/2,len/2,-w/2+r);s.lineTo(len/2,w/2-r);s.quadraticCurveTo(len/2,w/2,len/2-r,w/2);s.lineTo(-len/2+r,w/2);s.quadraticCurveTo(-len/2,w/2,-len/2,w/2-r);s.lineTo(-len/2,-w/2+r);s.quadraticCurveTo(-len/2,-w/2,-len/2+r,-w/2);
@@ -493,12 +579,11 @@ function refreshStepControls(){
  const steps=stepIndices(),label=document.querySelector("#stepLabel"),prev=document.querySelector("#stepPrev"),next=document.querySelector("#stepNext"),preview=document.querySelector("#stepPreview");
  if(sequencePreview){
   previewStepIndex=Math.max(0,Math.min(previewStepIndex,steps.length-1));
-  label.textContent="Preview "+(previewStepIndex+1)+" / "+steps.length;
-  prev.disabled=previewStepIndex<=0;next.disabled=previewStepIndex>=steps.length-1;preview.textContent="Edit";preview.classList.add("active");
+  label.textContent=(previewStepIndex+1)+" / "+steps.length;
+  prev.disabled=previewStepIndex<=0;next.disabled=previewStepIndex>=steps.length-1;preview.classList.add("active");preview.title="Exit preview";
  }else{
-  const count=instances.filter(o=>o.userData.step===currentStep).length;
-  label.textContent="Step "+(currentStep+1)+" ("+count+")";
-  prev.disabled=currentStep===0;next.disabled=false;preview.textContent="Preview";preview.classList.remove("active");applySequenceVisibility();
+  label.textContent=String(currentStep+1);
+  prev.disabled=currentStep===0;next.disabled=false;preview.classList.remove("active");preview.title="Preview steps";applySequenceVisibility();
  }
 }
 function moveStep(delta){
@@ -539,10 +624,10 @@ function redoBuild(){const label=history.redo();if(label)msg("Redo · "+label+".
 function updateSelectionHud(){
  const hud=document.querySelector("#selectionHud"),more=hud.querySelector("details");
  hud.hidden=!selected||!!placing;
- if(!selected||placing){more.open=false;return}
+ if(!selected||placing){if(more)more.open=false;return}
  const def=partMap.get(selected.userData.partId),linked=connections.filter(c=>c.from.partId===selected.userData.id||c.to.partId===selected.userData.id);
  document.querySelector("#selectionName").textContent=def.name;
- document.querySelector("#selectionMeta").textContent=linked.length?linked.length+" connection"+(linked.length===1?"":"s")+" · drag to move":"Drag to move · tap Animate to preview";
+ document.querySelector("#selectionMeta").textContent=linked.length?linked.length+" link"+(linked.length===1?"":"s"):"Drag to move";
 }
 function renderInspector(){
  updateSelectionHud();
@@ -573,10 +658,14 @@ function renderPartFilters(){
  for(const [group,label] of groups){const count=group==="All"?parts.length:parts.filter(part=>part.group===group).length,option=document.createElement("option");option.value=group;option.textContent=label+" · "+count;option.selected=activePartGroup===group;select.append(option)}
  select.onchange=()=>{activePartGroup=select.value;updateCatalog()};host.replaceChildren(select);
 }
+function shortPartLabel(p){
+ const m={"32523.dat":"3L","32316.dat":"5L","32524.dat":"7L","40490.dat":"9L","32525.dat":"11L","32140.dat":"90°","2780.dat":"Pin","6558.dat":"Pin 3L","3713.dat":"Bush","32123.dat":"½ Bush","3705.dat":"Ax 4L","32073.dat":"Ax 5L","3707.dat":"Ax 8L","3708.dat":"Ax 12L","32270.dat":"12T","32269.dat":"20T","32498.dat":"36T","4716.dat":"Worm","32132.dat":"Rack"};
+ return m[p.id]||p.name;
+}
 function updateCatalog(){
  const host=document.querySelector("#catalog");host.innerHTML="";renderPartFilters();
  const visibleParts=activePartGroup==="All"?parts:parts.filter(part=>part.group===activePartGroup);
- for(const p of visibleParts){const b=document.createElement("button");b.className="part"+(placing===p.id?" selected":"");b.dataset.id=p.id;b.title=p.name+" · "+p.desc;b.setAttribute("aria-label",p.name+" · "+p.desc);b.innerHTML='<svg viewBox="0 0 50 38">'+partIcon(p)+'</svg><span><strong>'+p.name+'</strong></span>';b.onclick=()=>{if(sequencePreview){sequencePreview=false;for(const obj of instances)obj.visible=true}placing=p.id;setSelected(null);updateCatalog();refreshStepControls();msg("Placement mode · Step "+(currentStep+1)+" · "+p.name+".");};host.appendChild(b)}
+ for(const p of visibleParts){const b=document.createElement("button");b.className="part"+(placing===p.id?" selected":"");b.dataset.id=p.id;b.title=p.name+" · "+p.desc;b.setAttribute("aria-label",p.name+" · "+p.desc);b.innerHTML='<svg viewBox="0 0 50 38">'+partIcon(p)+'</svg><strong>'+shortPartLabel(p)+'</strong>';b.onclick=()=>{if(sequencePreview){sequencePreview=false;for(const obj of instances)obj.visible=true}placing=p.id;setSelected(null);updateCatalog();refreshStepControls();msg(p.name+" · tap grid to place");};host.appendChild(b)}
 }
 function previewHole(point){
  const previewId=placing||(dragState&&!connections.some(c=>c.from.partId===dragState.root.userData.id||c.to.partId===dragState.root.userData.id)?dragState.root.userData.partId:null);
@@ -908,6 +997,8 @@ function initializeDiagnostics(){
  const d=document.querySelector("#diagDialog"),ta=document.querySelector("#diagText"),status=document.querySelector("#diagStatus");
  const refresh=()=>{ta.value=JSON.stringify(diagnosticsReport(),null,2);status.textContent="Live workbench report · "+instances.length+" parts · "+connections.length+" connections";};
  document.querySelector("#diagnostics").onclick=()=>{refresh();d.showModal()};
+ const ver=document.querySelector("#version");
+ if(ver)ver.addEventListener("click",e=>{e.preventDefault();refresh();d.showModal();});
  document.querySelector("#diagRefresh").onclick=refresh;document.querySelector("#diagClose").onclick=()=>d.close();
  document.querySelector("#diagCopy").onclick=async()=>{refresh();try{await navigator.clipboard.writeText(ta.value);status.textContent="Report copied.";msg("Diagnostics copied.");}catch{ta.focus();ta.select();document.execCommand("copy");status.textContent="Report selected for copying.";msg("Diagnostics selected for copying.");}};
 }
@@ -917,12 +1008,13 @@ var explodeAmount=0,explodeBase=null,activeMech=null,mechPlaying=false,mechTime=
 var collidingIds=new Set();
 
 function updateBom(){
+ const countEl=document.querySelector("#bomCount");if(countEl)countEl.textContent=String(instances.length);
  const host=document.querySelector("#bomList");if(!host)return;
  const counts=new Map();
  for(const obj of instances){
   const id=obj.userData.partId;counts.set(id,(counts.get(id)||0)+1);
  }
- if(!counts.size){host.innerHTML='<span style="color:var(--muted)">No parts yet</span>';return}
+ if(!counts.size){host.innerHTML='<span style="color:var(--muted)">Empty</span>';return}
  host.innerHTML=[...counts.entries()].sort((a,b)=>b[1]-a[1]).map(([id,qty])=>{
   const def=partMap.get(id);
   return '<div class="bom-row"><span title="'+id+'">'+(def?.name||id)+'</span><b>×'+qty+'</b></div>';
@@ -933,14 +1025,14 @@ function detectCollisions(){
  const banner=document.querySelector("#collisionBanner");
  if(!collidingIds)collidingIds=new Set();
  collidingIds.clear();
- if((explodeAmount||0)>0.01){if(banner){banner.className="collision-pill";banner.textContent="Explode view · "+Math.round(explodeAmount*100)+"%";}return}
+ if((explodeAmount||0)>0.01){if(banner){banner.className="collision-pill";banner.textContent="";}return}
  const connectedPairs=new Set(connections.map(c=>[c.from.partId,c.to.partId].sort().join("|")));
  const boxes=instances.map(obj=>{
   const def=partMap.get(obj.userData.partId);
   if(!def||def.kind==="pin"||def.kind==="axle"||def.kind==="bush")return null;
   const b=new THREE.Box3().setFromObject(obj);
   if(b.isEmpty())return null;
-  b.expandByScalar(-2.4); // allow flush face mates without false alarms
+  b.expandByScalar(-2.4);
   return {id:obj.userData.id,obj,box:b};
  }).filter(Boolean);
  let overlaps=0;
@@ -960,7 +1052,7 @@ function detectCollisions(){
  }
  if(banner){
   banner.className="collision-pill"+(overlaps?" warn":"");
-  banner.textContent=overlaps?"⚠ "+overlaps+" overlap"+(overlaps===1?"":"s")+" detected":"✓ No overlaps detected";
+  banner.textContent=overlaps?"⚠ "+overlaps:"";
  }
 }
 
@@ -985,6 +1077,7 @@ function setExplode(pct){
  const valEl=document.querySelector("#explodeVal"),slider=document.querySelector("#explodeSlider");
  if(valEl)valEl.textContent=Math.round(t*100)+"%";
  if(slider&&Number(slider.value)!==Math.round(t*100))slider.value=String(Math.round(t*100));
+ document.querySelector("#explodeMenu")?.classList.toggle("active",t>0.01);
  if(t>0&&explodeAmount===0){
   explodeBase=instances.map(obj=>({id:obj.userData.id,pos:obj.position.clone()}));
  }
