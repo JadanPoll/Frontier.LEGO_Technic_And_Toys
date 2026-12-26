@@ -17,7 +17,7 @@ export function buildCommit() {
 export function initializeReleaseBadge(badge) {
   const [owner, name] = REPOSITORY.split("/");
   const pageUrl = (sha) => /^[a-f0-9]{40}$/i.test(sha || "")
-    ? "https://rawcdn.githack.com/" + REPOSITORY + "/" + sha + "/index.html"
+    ? "https://raw.githack.com/" + REPOSITORY + "/" + sha + "/index.html"
     : "https://raw.githack.com/" + REPOSITORY + "/refs/heads/main/index.html";
   const paint = (state) => {
     if (!state) return;
