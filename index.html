@@ -635,8 +635,11 @@ function updateSelectionHud(){
  hud.hidden=!selected||!!placing;
  if(!selected||placing){if(more)more.open=false;return}
  const def=partMap.get(selected.userData.partId),linked=connections.filter(c=>c.from.partId===selected.userData.id||c.to.partId===selected.userData.id);
+ const s=getPartSnap(def);
+ const modeBtn=document.querySelector("#snapMode");
+ if(modeBtn){modeBtn.textContent=SNAP_LABELS[gridMode]||"Auto";modeBtn.classList.toggle("active",gridMode!=="auto");}
  document.querySelector("#selectionName").textContent=def.name;
- document.querySelector("#selectionMeta").textContent=linked.length?linked.length+" link"+(linked.length===1?"":"s"):"Drag to move";
+ document.querySelector("#selectionMeta").textContent=(linked.length?linked.length+" link"+(linked.length===1?"":"s")+" · ":"")+"step "+s.xz+"×"+s.y+"mm";
 }
 function renderInspector(){
  updateSelectionHud();
@@ -812,13 +815,46 @@ function planeAxes(){
 function screenMoveAxes(){
  camera.updateMatrixWorld();return [new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion),new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion)];
 }
-function snapScreenDelta(delta){
- return new THREE.Vector3(Math.round(delta.x/pitch)*pitch,Math.round(delta.y/pitch)*pitch,Math.round(delta.z/pitch)*pitch);
+var gridMode="auto";
+const SNAP_MODES=["auto","1L","half","fine"];
+const SNAP_LABELS={auto:"Auto","1L":"1L",half:"½L",fine:"2mm"};
+function getPartSnap(def){
+ if(gridMode==="1L")return {xz:pitch,y:BEAM_THICKNESS/2,yOrigin:0};
+ if(gridMode==="half")return {xz:pitch/2,y:4.5,yOrigin:BEAM_THICKNESS/2};
+ if(gridMode==="fine")return {xz:2,y:2,yOrigin:0};
+ // Auto: tailored to each part's real Technic geometry
+ const k=def?.kind;
+ if(k==="gear"||k==="worm")return {xz:pitch/2,y:4.5,yOrigin:BEAM_THICKNESS/2};
+ if(k==="bush"&&def?.length===5)return {xz:pitch/2,y:2.5,yOrigin:BEAM_THICKNESS/2};
+ if(k==="bush"||k==="axle"||k==="pin")return {xz:pitch/2,y:5,yOrigin:BEAM_THICKNESS/2};
+ return {xz:pitch,y:BEAM_THICKNESS/2,yOrigin:0};
+}
+function snapVal(v,step,origin=0){return Math.round((v-origin)/step)*step+origin;}
+function snapScreenDelta(delta,def){
+ const s=getPartSnap(def);
+ return new THREE.Vector3(snapVal(delta.x,s.xz),snapVal(delta.y,s.y),snapVal(delta.z,s.xz));
 }
 function moveSelected(du,dv){
- if(!selected)return;const group=connectedComponent(selected),[right,up]=screenMoveAxes(),delta=snapScreenDelta(right.clone().multiplyScalar(du*pitch).addScaledVector(up,dv*pitch));
+ if(!selected)return;
+ const def=partMap.get(selected.userData.partId),s=getPartSnap(def);
+ const group=connectedComponent(selected),[right,up]=screenMoveAxes();
+ // Pick exact single-step magnitude along dominant screen axis so Up/Down from side view steps cleanly by s.y
+ const uAxis=Math.abs(right.y)>0.65?s.y:s.xz;
+ const vAxis=Math.abs(up.y)>0.65?s.y:s.xz;
+ const raw=right.clone().multiplyScalar(du*uAxis).addScaledVector(up,dv*vAxis);
+ const delta=snapScreenDelta(raw,def);
+ if(delta.lengthSq()<1e-6){
+  // Guarantee at least one granular step along the dominant world axis
+  const dom=Math.abs(du)>=Math.abs(dv)?right.clone().multiplyScalar(du):up.clone().multiplyScalar(dv);
+  const ax=Math.abs(dom.x),ay=Math.abs(dom.y),az=Math.abs(dom.z);
+  if(ay>=ax&&ay>=az)delta.set(0,Math.sign(dom.y)*s.y,0);
+  else if(ax>=az)delta.set(Math.sign(dom.x)*s.xz,0,0);
+  else delta.set(0,0,Math.sign(dom.z)*s.xz);
+ }
  for(const obj of group)obj.position.add(delta);
- renderInspector();recordHistory("Move");msg(group.length>1?"Moved connected assembly · "+group.length+" parts.":"Moved selected part · grid snapped.");
+ renderInspector();recordHistory("Move");
+ const r1=n=>Math.round(n*10)/10;
+ msg((group.length>1?"Moved "+group.length+" parts":"Moved")+" · "+r1(selected.position.x)+", "+r1(selected.position.y)+", "+r1(selected.position.z)+"mm");
 }
 function syncRotationData(obj){obj.userData.rot=obj.rotation.y;obj.userData.rotX=obj.rotation.x;obj.userData.rotZ=obj.rotation.z;}
 function rotateSelected(){
@@ -839,8 +875,9 @@ function setWorkPlane(value){
  else grid.position.y=-.15;
 }
 function workPlaneNormal(){return workPlane==="XY"?new THREE.Vector3(0,0,1):workPlane==="YZ"?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0);}
-function snapToWorkPlane(p){
- const q=p.clone();q.x=Math.round(q.x/pitch)*pitch;q.y=Math.round(q.y/pitch)*pitch;q.z=Math.round(q.z/pitch)*pitch;
+function snapToWorkPlane(p,def){
+ const s=getPartSnap(def);
+ const q=p.clone();q.x=snapVal(q.x,s.xz);q.y=snapVal(q.y,s.y,s.yOrigin);q.z=snapVal(q.z,s.xz);
  if(workPlane==="XY")q.z=0;else if(workPlane==="YZ")q.x=0;else q.y=0;return q;
 }
 function pointerOnPlane(e,plane){
@@ -852,7 +889,7 @@ renderer.domElement.addEventListener("pointermove",e=>{
  if(holdState&&holdState.pointerId===e.pointerId&&Math.hypot(e.clientX-holdState.x,e.clientY-holdState.y)>10){clearTimeout(holdState.timer);holdState=null}
  if(dragState&&dragState.pointerId===e.pointerId){
   e.preventDefault();const p=pointerOnPlane(e,dragState.plane);if(!p)return;
-  const delta=snapScreenDelta(p.clone().sub(dragState.start));
+  const delta=snapScreenDelta(p.clone().sub(dragState.start),partMap.get(dragState.root.userData.partId));
   for(const item of dragState.parts)item.obj.position.set(item.x+delta.x,item.y+delta.y,item.z+delta.z);
   dragState.moved=dragState.moved||delta.lengthSq()>1e-8;
   if(partMap.get(dragState.root.userData.partId)?.kind==="pin"&&!connections.some(c=>c.from.partId===dragState.root.userData.id||c.to.partId===dragState.root.userData.id))previewHole(dragState.root.position);
@@ -868,7 +905,11 @@ renderer.domElement.addEventListener("pointerdown",e=>{
  const p=worldAt(e);if(!p)return;
  const hitList=raycaster.intersectObjects(instances,true);
  if(placing){
-  controls.enabled=false;const target=snapToWorkPlane(p),def=partMap.get(placing);let link=null,h=null,join=null,rotation=[0,0,0];
+  controls.enabled=false;const def=partMap.get(placing),target=snapToWorkPlane(p,def);let link=null,h=null,join=null,rotation=[0,0,0];
+  if(workPlane==="XZ"&&(def.kind==="gear"||def.kind==="worm"||def.kind==="bush")){
+   const overBeam=instances.some(o=>{const od=partMap.get(o.userData.partId);if(od?.kind!=="beam"&&od?.kind!=="angle")return false;const box=new THREE.Box3().setFromObject(o);return target.x>=box.min.x-4&&target.x<=box.max.x+4&&target.z>=box.min.z-4&&target.z<=box.max.z+4;});
+   if(overBeam)target.y=BEAM_THICKNESS/2+(def.kind==="bush"?(def.length===5?2.5:5):4.5);
+  }
   if(def.kind==="pin"){h=connectors.nearestBeamHole(p.x,p.y,p.z);if(h){target.set(h.x,h.y,h.z);link={targetPartId:h.partId,targetPort:"hole:"+(h.holeIndex+1)};msg("Pin aligned to beam hole "+(h.holeIndex+1)+".");}else msg("Pin added.");}
   else if(def.kind==="beam"){join=connectors.freePinJoin(p);if(join){target.copy(join.position);rotation=join.rotation;msg("Beam snapped onto the exposed pin.");}else msg(def.name+" added.");}
   else msg(def.name+" added.");
@@ -916,6 +957,12 @@ document.querySelector("#selectionRotate").onclick=rotateSelected;
 document.querySelectorAll("[data-rotate-axis]").forEach(button=>button.onclick=()=>{document.querySelector("#rotateAxis").value=button.dataset.rotateAxis;document.querySelectorAll("[data-rotate-axis]").forEach(axis=>axis.classList.toggle("active",axis===button));rotateSelected()});
 document.querySelector("#selectionHud").querySelectorAll("[data-move]").forEach(button=>button.onclick=()=>{const [du,dv]=button.dataset.move.split(",").map(Number);moveSelected(du,dv)});
 document.querySelector("#selectionAnimate").onclick=()=>{if(selected)toggleMotionFor(selected,selected.position.clone())};
+document.querySelector("#snapMode")?.addEventListener("click",()=>{
+ gridMode=SNAP_MODES[(SNAP_MODES.indexOf(gridMode)+1)%SNAP_MODES.length];
+ updateSelectionHud();
+ const def=selected&&partMap.get(selected.userData.partId),s=getPartSnap(def);
+ msg("Snap · "+SNAP_LABELS[gridMode]+" ("+s.xz+"mm XZ · "+s.y+"mm Y)");
+});
 function hideOverlapPicker(){const picker=document.querySelector("#overlapPicker");picker.hidden=true;picker.replaceChildren()}
 function showOverlapPicker(roots,x,y){
  const picker=document.querySelector("#overlapPicker"),workspace=document.querySelector(".workspace"),bounds=workspace.getBoundingClientRect(),list=document.createElement("div");
