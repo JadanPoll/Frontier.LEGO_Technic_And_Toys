@@ -137,7 +137,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
       <div class="motion-controls"><button id="motionToggle" class="primary" title="Play or pause">▶</button><label>Pose <input id="motionAngle" type="range" min="-90" max="90" step="1" value="0"></label><button id="motionAddPose" title="Add this pose to the motion chain">+ Pose</button></div>
       <div class="motion-foot"><label>Range <select id="motionRange"><option value="30">±30°</option><option value="45" selected>±45°</option><option value="90">±90°</option></select></label><label>Speed <select id="motionSpeed"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label><span id="motionFrameCount">3 poses</span></div>
     </div>
-    <div class="canvasnote">Drag empty canvas to orbit · double-tap a part to preview its pivot motion</div>
+    <div class="canvasnote">Drag a part up, down, left or right on screen · drag empty canvas to orbit</div>
   </section>
   <aside class="right">
     <h2>Selection</h2><div id="inspector" class="inspect-empty">Select a part in the workbench to inspect it.</div>
@@ -593,9 +593,12 @@ document.querySelector("#motionClear").onclick=()=>{const index=motionTracks.fin
 function planeAxes(){
  return workPlane==="XY"?[new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0)]:workPlane==="YZ"?[new THREE.Vector3(0,0,1),new THREE.Vector3(0,1,0)]:[new THREE.Vector3(1,0,0),new THREE.Vector3(0,0,1)];
 }
+function screenMoveAxes(){
+ camera.updateMatrixWorld();return [new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion),new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion)];
+}
 function moveSelected(du,dv){
- if(!selected)return;const group=connectedComponent(selected),[u,v]=planeAxes();
- for(const obj of group){obj.position.addScaledVector(u,du*pitch);obj.position.addScaledVector(v,dv*pitch)}
+ if(!selected)return;const group=connectedComponent(selected),[right,up]=screenMoveAxes();
+ for(const obj of group)obj.position.addScaledVector(right,du*pitch).addScaledVector(up,dv*pitch);
  renderInspector();recordHistory("Move");msg(group.length>1?"Moved connected assembly · "+group.length+" parts.":"Moved selected part.");
 }
 function syncRotationData(obj){obj.userData.rot=obj.rotation.y;obj.userData.rotX=obj.rotation.x;obj.userData.rotZ=obj.rotation.z;}
@@ -621,16 +624,17 @@ function snapToWorkPlane(p){
  const q=p.clone();q.x=Math.round(q.x/pitch)*pitch;q.y=Math.round(q.y/pitch)*pitch;q.z=Math.round(q.z/pitch)*pitch;
  if(workPlane==="XY")q.z=0;else if(workPlane==="YZ")q.x=0;else q.y=0;return q;
 }
-function worldAt(e){
+function pointerOnPlane(e,plane){
  const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);
- return raycaster.ray.intersectPlane(new THREE.Plane(workPlaneNormal(),0),new THREE.Vector3());
+ return raycaster.ray.intersectPlane(plane,new THREE.Vector3());
 }
+function worldAt(e){return pointerOnPlane(e,new THREE.Plane(workPlaneNormal(),0));}
 renderer.domElement.addEventListener("pointermove",e=>{
  if(dragState&&dragState.pointerId===e.pointerId){
-  e.preventDefault();const p=worldAt(e);if(!p)return;
-  const [u,v]=planeAxes(),delta=p.clone().sub(dragState.start),du=Math.round(delta.dot(u)/pitch)*pitch,dv=Math.round(delta.dot(v)/pitch)*pitch;
-  for(const item of dragState.parts)item.obj.position.set(item.x+u.x*du+v.x*dv,item.y+u.y*du+v.y*dv,item.z+u.z*du+v.z*dv);
-  dragState.moved=dragState.moved||du!==0||dv!==0;
+  e.preventDefault();const p=pointerOnPlane(e,dragState.plane);if(!p)return;
+  const delta=p.clone().sub(dragState.start);
+  for(const item of dragState.parts)item.obj.position.set(item.x+delta.x,item.y+delta.y,item.z+delta.z);
+  dragState.moved=dragState.moved||delta.lengthSq()>1e-8;
   if(partMap.get(dragState.root.userData.partId)?.kind==="pin"&&!connections.some(c=>c.from.partId===dragState.root.userData.id||c.to.partId===dragState.root.userData.id))previewHole(dragState.root.position);
   renderInspector();return;
  }
@@ -655,7 +659,8 @@ renderer.domElement.addEventListener("pointerdown",e=>{
    const hitPoint=hitList[0].point.clone(),now=performance.now(),last=lastPartTap;
    if(last&&last.id===root.userData.id&&now-last.time<420&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<28){lastPartTap=null;select(root);toggleMotionFor(root,hitPoint);e.preventDefault();return}
    lastPartTap={id:root.userData.id,time:now,x:e.clientX,y:e.clientY};select(root);controls.enabled=false;renderer.domElement.setPointerCapture(e.pointerId);
-   dragState={root,pointerId:e.pointerId,start:p.clone(),parts:connectedComponent(root).map(obj=>({obj,x:obj.position.x,y:obj.position.y,z:obj.position.z})),moved:false};return;
+   const plane=new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()),root.position);
+   dragState={root,pointerId:e.pointerId,plane,start:pointerOnPlane(e,plane),parts:connectedComponent(root).map(obj=>({obj,x:obj.position.x,y:obj.position.y,z:obj.position.z})),moved:false};return;
   }
  }
  select(null);msg("Sandbox");
