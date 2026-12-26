@@ -14,6 +14,7 @@ header{height:58px;display:flex;align-items:center;gap:14px;padding:0 18px;backg
 main{display:grid;grid-template-columns:250px minmax(320px,1fr) 250px;height:calc(100dvh - 58px);min-height:480px}
 aside{background:var(--panel);overflow:auto}.left{border-right:1px solid var(--line);padding:16px 13px}.right{border-left:1px solid var(--line);padding:16px}
 h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;margin:2px 0 12px}
+.part-filters{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 9px}.part-filters button{padding:5px 7px;font-size:10px;color:var(--muted)}.part-filters button.active{background:var(--blue-pale);border-color:#7eafe9;color:#084fa9}
 .catalog{display:grid;gap:8px}
 .part{display:grid;grid-template-columns:54px 1fr;gap:10px;align-items:center;text-align:left;padding:8px;border:1px solid var(--line);border-radius:10px}
 .part.selected{border:2px solid var(--blue);background:var(--blue-pale);padding:7px}
@@ -39,12 +40,12 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 .overlap-picker{position:absolute;z-index:8;width:min(250px,calc(100% - 16px));max-height:min(320px,55%);overflow:auto;padding:9px;background:#fff;border:1px solid #cbd8e3;border-radius:11px;box-shadow:0 12px 34px #192d4138}.overlap-picker strong{display:block;margin:1px 2px 7px;font-size:11px}.overlap-list{display:grid;gap:5px}.overlap-list button{text-align:left;white-space:normal}.overlap-close{margin-top:7px;width:100%;font-size:11px}
 #loadfile{display:none}.diag-dialog{width:min(680px,calc(100vw - 24px));max-height:calc(100dvh - 28px);padding:0;border:1px solid var(--line);border-radius:14px;color:var(--ink);box-shadow:0 20px 60px #14233640}.diag-dialog::backdrop{background:#17243a66;backdrop-filter:blur(2px)}.diag-body{padding:16px}.diag-title{font-weight:750;font-size:16px}.diag-status{margin:8px 0;color:var(--muted);font-size:12px}.diag-text{width:100%;height:min(48vh,360px);resize:vertical;border:1px solid var(--line);border-radius:8px;padding:10px;background:#f6f8fa;color:var(--ink);font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}.diag-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:9px;flex-wrap:wrap}
 @media(max-width:850px){main{grid-template-columns:205px minmax(280px,1fr)}.right{display:none}.toolbar{max-width:calc(100% - 20px);flex-wrap:wrap}.status{top:116px}}
-@media(max-width:560px){.build-menu summary{display:grid}.build-menu:not([open])>.tool-popover{display:none}.build-menu[open]>.tool-popover{position:fixed;left:6px;right:auto;bottom:94px;top:auto;display:grid;grid-template-columns:repeat(2,max-content);max-width:calc(100vw - 12px)}.build-menu .step-label{display:inline}.selection-hud{top:8px;right:8px;left:auto}.selection-name{max-width:128px}.selection-actions{gap:4px}.selection-hud button,.selection-hud details>summary{font-size:10px;padding:6px}.overlap-picker{max-height:45%}header{height:52px;padding:0 10px}.tag:not(.release-badge){display:none}.release-badge{font-size:11px;min-height:28px;padding:4px 7px}.topbutton{font-size:11px;padding:7px}.title{font-size:13px}main{height:calc(100dvh - 52px);grid-template-columns:132px minmax(0,1fr)}.left{padding:12px 7px}.part{grid-template-columns:1fr;text-align:center;gap:4px;padding:6px}.part.selected{padding:5px}.part svg{margin:auto}.part strong{font-size:10px}.part small{font-size:9px}.toolbar{top:auto;bottom:44px;max-width:calc(100% - 12px);overflow-x:auto;overflow-y:visible;left:6px;right:6px;transform:none;justify-content:flex-start;flex-wrap:nowrap}.tool-popover{position:fixed;right:10px;bottom:94px;top:auto}.status{top:8px;left:8px;max-width:min(250px,calc(100% - 16px))}.library-status{font-size:9px;padding:6px}.toolbar button,.toolbar select{font-size:10px;padding:7px}.toolbar select{min-height:34px;border:1px solid var(--line);border-radius:7px;background:#fff}.step-label{white-space:nowrap;font-size:10px;color:var(--muted)}.status{top:8px;left:8px;max-width:155px;font-size:10px}.canvasnote{bottom:8px;left:7px;font-size:9px}.hint{font-size:10px}}
+@media(max-width:560px){.part-filters{gap:4px}.part-filters button{font-size:9px;padding:5px}.build-menu summary{display:grid}.build-menu:not([open])>.tool-popover{display:none}.build-menu[open]>.tool-popover{position:fixed;left:6px;right:auto;bottom:94px;top:auto;display:grid;grid-template-columns:repeat(2,max-content);max-width:calc(100vw - 12px)}.build-menu .step-label{display:inline}.selection-hud{top:8px;right:8px;left:auto}.selection-name{max-width:128px}.selection-actions{gap:4px}.selection-hud button,.selection-hud details>summary{font-size:10px;padding:6px}.overlap-picker{max-height:45%}header{height:52px;padding:0 10px}.tag:not(.release-badge){display:none}.release-badge{font-size:11px;min-height:28px;padding:4px 7px}.topbutton{font-size:11px;padding:7px}.title{font-size:13px}main{height:calc(100dvh - 52px);grid-template-columns:132px minmax(0,1fr)}.left{padding:12px 7px}.part{grid-template-columns:1fr;text-align:center;gap:4px;padding:6px}.part.selected{padding:5px}.part svg{margin:auto}.part strong{font-size:10px}.part small{font-size:9px}.toolbar{top:auto;bottom:44px;max-width:calc(100% - 12px);overflow-x:auto;overflow-y:visible;left:6px;right:6px;transform:none;justify-content:flex-start;flex-wrap:nowrap}.tool-popover{position:fixed;right:10px;bottom:94px;top:auto}.status{top:8px;left:8px;max-width:min(250px,calc(100% - 16px))}.library-status{font-size:9px;padding:6px}.toolbar button,.toolbar select{font-size:10px;padding:7px}.toolbar select{min-height:34px;border:1px solid var(--line);border-radius:7px;background:#fff}.step-label{white-space:nowrap;font-size:10px;color:var(--muted)}.status{top:8px;left:8px;max-width:155px;font-size:10px}.canvasnote{bottom:8px;left:7px;font-size:9px}.hint{font-size:10px}}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js"}}
 </script>
-<meta name="application-version" content="0.9.3">
+<meta name="application-version" content="0.10.0">
 <meta name="application-repository" content="JadanPoll/Frontier.LEGO_Technic_And_Toys">
 <script>
 (() => {
@@ -111,13 +112,14 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 <body>
 <header>
   <div class="logo">L</div><div class="title">LEGO Engineering · Workbench</div>
-  <span class="tag">A · Compose</span><a id="version" class="tag release-badge" href="https://github.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/commits/main" aria-live="polite">v0.9.3 · checking</a>
+  <span class="tag">A · Compose</span><a id="version" class="tag release-badge" href="https://github.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/commits/main" aria-live="polite">v0.10.0 · checking</a>
   <div class="spacer"></div>
   <button id="save" class="topbutton">Save model</button><button id="load" class="topbutton">Open</button><button id="diagnostics" class="topbutton">Diagnostics</button><input id="loadfile" type="file" accept=".json,application/json">
 </header>
 <main>
   <aside class="left">
     <h2>Parts browser</h2>
+    <div id="partFilters" class="part-filters" aria-label="Filter parts"></div>
     <div id="catalog" class="catalog"></div>
     <p class="hint">Choose a part, then tap the workbench to place it. LDraw geometry loads from a pinned library snapshot.</p>
     <div class="footer"><button id="clear">Clear build</button></div>
@@ -332,15 +334,30 @@ const LDRAW_SHA="1f24cac1821b9a86a5a84cd3a40291aad24679b3";
 const LDRAW_ROOT="https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/"+LDRAW_SHA+"/complete/ldraw/";
 
 const parts=[
- {id:"32523.dat",name:"Technic beam · 3L",desc:"LDraw part 32523",holes:3,color:0x1670d2,kind:"beam"},
- {id:"32316.dat",name:"Technic beam · 5L",desc:"LDraw part 32316",holes:5,color:0x1670d2,kind:"beam"},
- {id:"2780.dat",name:"Friction pin",desc:"LDraw part 2780 · snaps to beam holes",color:0x202833,kind:"pin"},
- {id:"3705.dat",name:"Cross axle · 4L",desc:"LDraw part 3705",color:0x303944,kind:"axle"}
+ {id:"32523.dat",name:"Technic beam · 3L",desc:"3-hole straight liftarm",holes:3,color:0x1670d2,kind:"beam",group:"Structure"},
+ {id:"32316.dat",name:"Technic beam · 5L",desc:"5-hole straight liftarm",holes:5,color:0x1670d2,kind:"beam",group:"Structure"},
+ {id:"32524.dat",name:"Technic beam · 7L",desc:"7-hole straight liftarm",holes:7,color:0x1670d2,kind:"beam",group:"Structure"},
+ {id:"40490.dat",name:"Technic beam · 9L",desc:"9-hole straight liftarm",holes:9,color:0x1670d2,kind:"beam",group:"Structure"},
+ {id:"32525.dat",name:"Technic beam · 11L",desc:"11-hole straight liftarm",holes:11,color:0x1670d2,kind:"beam",group:"Structure"},
+ {id:"32140.dat",name:"Bent liftarm · 90°",desc:"Right-angle 2 × 4 beam",color:0x3484dd,kind:"angle",group:"Structure"},
+ {id:"2780.dat",name:"Friction pin",desc:"Short pin · locks in a beam hole",color:0x202833,kind:"pin",group:"Connectors"},
+ {id:"6558.dat",name:"Long friction pin",desc:"Long pin · joins stacked beams",color:0x252c35,kind:"pin",length:62,group:"Connectors"},
+ {id:"3713.dat",name:"Axle bush",desc:"Two-flange axle stop",color:0x343b44,kind:"bush",group:"Connectors"},
+ {id:"32123.dat",name:"Half bush",desc:"Slim axle spacer",color:0x5d6873,kind:"bush",length:5,group:"Connectors"},
+ {id:"3705.dat",name:"Cross axle · 4L",desc:"Short rotating shaft",color:0x303944,kind:"axle",length:44,group:"Motion"},
+ {id:"32073.dat",name:"Cross axle · 5L",desc:"5L rotating shaft",color:0x303944,kind:"axle",length:55,group:"Motion"},
+ {id:"3707.dat",name:"Cross axle · 8L",desc:"8L rotating shaft",color:0x303944,kind:"axle",length:88,group:"Motion"},
+ {id:"3708.dat",name:"Cross axle · 12L",desc:"Long 12L rotating shaft",color:0x303944,kind:"axle",length:132,group:"Motion"},
+ {id:"32270.dat",name:"Bevel gear · 12T",desc:"Compact right-angle gear",color:0x2582d8,kind:"gear",teeth:12,group:"Motion"},
+ {id:"32269.dat",name:"Bevel gear · 20T",desc:"Double-bevel transfer gear",color:0x2582d8,kind:"gear",teeth:20,group:"Motion"},
+ {id:"32498.dat",name:"Bevel gear · 36T",desc:"Large reduction gear",color:0x2582d8,kind:"gear",teeth:36,group:"Motion"},
+ {id:"4716.dat",name:"Worm gear · 2L",desc:"Slow drive · high reduction",color:0xe3a326,kind:"worm",length:44,group:"Motion"},
+ {id:"32132.dat",name:"Gear rack · 1 × 12",desc:"Turns gear rotation into travel",holes:12,color:0xe3a326,kind:"rack",group:"Motion"}
 ];
 const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connections=[];
 const connectors=createConnectorSystem({THREE,pitch,partMap,instances,connections});
 const buildLanguage=createBuildLanguage({partMap,connectors,pitch});
-let selected=null, placing=null, nextInstanceId=1, currentStep=0, sequencePreview=false, previewStepIndex=0, workPlane="XZ", assemblyName="Untitled build", dragState=null, holdState=null, snapMarker=null, lastPartTap=null, activeMotionId=null;
+let selected=null, placing=null, nextInstanceId=1, currentStep=0, sequencePreview=false, previewStepIndex=0, workPlane="XZ", assemblyName="Untitled build", dragState=null, holdState=null, snapMarker=null, lastPartTap=null, activeMotionId=null, activePartGroup="All";
 const motionTracks=[],poseChain=[];
 let poseChainPlaying=false,poseChainElapsed=0,poseChainSpeed=1;
 const scene=new THREE.Scene();scene.background=new THREE.Color("#f4f7f9");
@@ -371,20 +388,51 @@ function beamGeometry(n){
  for(let i=0;i<n;i++){const h=new THREE.Path(),x=(i-(n-1)/2)*pitch;h.absarc(x,0,r,0,Math.PI*2,true);s.holes.push(h)}
  const g=new THREE.ExtrudeGeometry(s,{depth:BEAM_THICKNESS,bevelEnabled:false,curveSegments:20});g.computeVertexNormals();return g;
 }
-function crossGeometry(){
+function crossGeometry(length=39){
  const a=4.8,b=1.7,s=new THREE.Shape();
  s.moveTo(-a,-b);s.lineTo(-b,-b);s.lineTo(-b,-a);s.lineTo(b,-a);s.lineTo(b,-b);s.lineTo(a,-b);s.lineTo(a,b);s.lineTo(b,b);s.lineTo(b,a);s.lineTo(-b,a);s.lineTo(-b,b);s.lineTo(-a,b);s.closePath();
- return new THREE.ExtrudeGeometry(s,{depth:39,bevelEnabled:false});
+ return new THREE.ExtrudeGeometry(s,{depth:length,bevelEnabled:false});
+}
+function gearGeometry(teeth,thickness=9){
+ const shape=new THREE.Shape(),count=Math.max(8,teeth)*4,radius=teeth*1.1;
+ for(let i=0;i<count;i++){const angle=i/count*Math.PI*2,radiusAt=radius*([.88,1,1,.88][i%4]),x=Math.cos(angle)*radiusAt,y=Math.sin(angle)*radiusAt;if(i===0)shape.moveTo(x,y);else shape.lineTo(x,y)}
+ shape.closePath();const hole=new THREE.Path();hole.absarc(0,0,3.4,0,Math.PI*2,true);shape.holes.push(hole);
+ return new THREE.ExtrudeGeometry(shape,{depth:thickness,bevelEnabled:false,curveSegments:4});
+}
+function rackGeometry(holes){
+ const length=(holes-1)*pitch+16,width=16,shape=new THREE.Shape(),toothHeight=5,teeth=holes*2,step=length/teeth;
+ shape.moveTo(-length/2,-width/2);shape.lineTo(length/2,-width/2);shape.lineTo(length/2,width/2);
+ for(let i=teeth;i>=0;i--){const x=length/2-i*step;shape.lineTo(x-step*.22,width/2+toothHeight);shape.lineTo(x-step*.72,width/2+toothHeight);shape.lineTo(x-step,width/2)}
+ shape.lineTo(-length/2,-width/2);
+ for(let i=0;i<holes;i++){const h=new THREE.Path();h.absarc((i-(holes-1)/2)*pitch,0,4.2,0,Math.PI*2,true);shape.holes.push(h)}
+ return new THREE.ExtrudeGeometry(shape,{depth:BEAM_THICKNESS,bevelEnabled:false,curveSegments:12});
+}
+function angleBeamGeometry(){
+ const s=new THREE.Shape();s.moveTo(-38,-16);s.lineTo(38,-16);s.lineTo(38,0);s.lineTo(0,0);s.lineTo(0,38);s.lineTo(-16,38);s.lineTo(-16,-16);s.closePath();
+ for(const [x,y] of [[-22,-8],[0,-8],[22,-8],[-8,0],[-8,22]]){const h=new THREE.Path();h.absarc(x,y,4.2,0,Math.PI*2,true);s.holes.push(h)}
+ return new THREE.ExtrudeGeometry(s,{depth:BEAM_THICKNESS,bevelEnabled:false,curveSegments:16});
+}
+function bushGeometry(length=10){
+ const s=new THREE.Shape();s.absarc(0,0,8,0,Math.PI*2,false);const h=new THREE.Path();h.absarc(0,0,3.4,0,Math.PI*2,true);s.holes.push(h);
+ return new THREE.ExtrudeGeometry(s,{depth:length,bevelEnabled:false,curveSegments:20});
 }
 function createMesh(def){
  let geometry,material;
  if(def.kind==="beam"){geometry=beamGeometry(def.holes);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.48,metalness:.02})}
- else if(def.kind==="pin"){geometry=new THREE.CylinderGeometry(4.1,4.1,BEAM_THICKNESS*2+4,16);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.45})}
- else {geometry=crossGeometry();material=new THREE.MeshStandardMaterial({color:def.color,roughness:.4})}
+ else if(def.kind==="pin"){geometry=new THREE.CylinderGeometry(4.1,4.1,def.length||BEAM_THICKNESS*2+4,16);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.45})}
+ else if(def.kind==="axle"){geometry=crossGeometry(def.length||39);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.4})}
+ else if(def.kind==="gear"){geometry=gearGeometry(def.teeth);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.42})}
+ else if(def.kind==="rack"){geometry=rackGeometry(def.holes);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.45})}
+ else if(def.kind==="angle"){geometry=angleBeamGeometry();material=new THREE.MeshStandardMaterial({color:def.color,roughness:.48})}
+ else if(def.kind==="bush"){geometry=bushGeometry(def.length||10);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.45})}
+ else {geometry=new THREE.CylinderGeometry(5,5,def.length||44,18,10);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.55})}
  const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=true;mesh.receiveShadow=true;
- if(def.kind==="beam"){mesh.rotation.x=Math.PI/2;mesh.position.y=BEAM_THICKNESS/2}
- if(def.kind==="axle"){mesh.rotation.x=Math.PI/2;mesh.position.y=19.5}
+ if(def.kind==="beam"||def.kind==="rack"||def.kind==="angle"){mesh.rotation.x=Math.PI/2;mesh.position.y=BEAM_THICKNESS/2}
+ if(def.kind==="gear"){mesh.rotation.x=Math.PI/2;mesh.position.y=4.5}
+ if(def.kind==="axle"){mesh.rotation.x=Math.PI/2;mesh.position.y=(def.length||39)/2}
  if(def.kind==="pin"){mesh.position.y=0}
+ if(def.kind==="bush"){mesh.rotation.x=Math.PI/2;mesh.position.y=(def.length||10)/2}
+ if(def.kind==="worm"){mesh.rotation.x=Math.PI/2}
  return mesh
 }
 function makeInstance(def,x,z,rot=0,opts={}){
@@ -477,9 +525,23 @@ function renderInspector(){
  inspector.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const [x,z]=b.dataset.move.split(",").map(Number);moveSelected(x,z)});
  inspector.querySelector("#insRotate").onclick=rotateSelected;inspector.querySelector("#insAnimate").onclick=()=>toggleMotionFor(selected);inspector.querySelector("#insDuplicate").onclick=duplicateSelected;inspector.querySelector("#insDelete").onclick=deleteSelected;
 }
+function partIcon(p){
+ const color="#"+p.color.toString(16).padStart(6,"0");
+ if(p.kind==="beam"||p.kind==="rack")return '<rect x="3" y="11" width="44" height="16" rx="4" fill="'+color+'"/>'+Array.from({length:p.holes},(_,i)=>'<circle cx="'+(8+i*(34/(p.holes-1||1)))+'" cy="19" r="2.5" fill="#edf1f5"/>').join("")+(p.kind==="rack"?'<path d="M5 10l3-5 3 5 3-5 3 5 3-5 3 5 3-5 3 5 3-5 3 5 3-5 3 5" fill="'+color+'"/>':"");
+ if(p.kind==="gear")return '<circle cx="25" cy="19" r="14" fill="'+color+'"/><circle cx="25" cy="19" r="4" fill="#edf1f5"/><path d="M25 4v5m0 20v5M10 19h5m20 0h5M14 8l4 4m14 14 4 4M36 8l-4 4M18 26l-4 4" stroke="#edf1f5" stroke-width="2"/>';
+ if(p.kind==="bush")return '<circle cx="25" cy="19" r="13" fill="'+color+'"/><circle cx="25" cy="19" r="5" fill="#edf1f5"/>';
+ if(p.kind==="angle")return '<path d="M7 9h26v8H15v13H7z" fill="'+color+'"/><circle cx="11" cy="13" r="2" fill="#edf1f5"/><circle cx="23" cy="13" r="2" fill="#edf1f5"/><circle cx="11" cy="24" r="2" fill="#edf1f5"/>';
+ if(p.kind==="axle"||p.kind==="worm")return '<rect x="5" y="15" width="40" height="8" rx="3" fill="'+color+'"/><path d="M12 14v10m8-10v10m8-10v10m8-10v10" stroke="#edf1f5" stroke-width="1.4"/>';
+ return '<rect x="7" y="10" width="36" height="18" rx="6" fill="'+color+'"/><path d="M14 10v18m22-18v18" stroke="#edf1f5" stroke-width="2"/>';
+}
+function renderPartFilters(){
+ const host=document.querySelector("#partFilters");host.replaceChildren();
+ for(const group of ["All","Structure","Motion","Connectors"]){const button=document.createElement("button");button.textContent=group;button.classList.toggle("active",activePartGroup===group);button.onclick=()=>{activePartGroup=group;updateCatalog()};host.append(button)}
+}
 function updateCatalog(){
- const host=document.querySelector("#catalog");host.innerHTML="";
- for(const p of parts){const b=document.createElement("button");b.className="part"+(placing===p.id?" selected":"");b.dataset.id=p.id;b.innerHTML='<svg viewBox="0 0 50 38"><rect x="4" y="10" width="42" height="18" rx="4" fill="#'+p.color.toString(16).padStart(6,"0")+'"/>'+(p.holes?Array.from({length:p.holes},(_,i)=>'<circle cx="'+(9+i*(32/(p.holes-1||1)))+'" cy="19" r="3.2" fill="#edf1f5"/>').join(""):"")+'</svg><span><strong>'+p.name+'</strong><small>'+p.desc+'</small></span>';b.onclick=()=>{if(sequencePreview){sequencePreview=false;for(const obj of instances)obj.visible=true}placing=p.id;setSelected(null);updateCatalog();refreshStepControls();msg("Placement mode · Step "+(currentStep+1)+" · "+p.name+".");};host.appendChild(b)}
+ const host=document.querySelector("#catalog");host.innerHTML="";renderPartFilters();
+ const visibleParts=activePartGroup==="All"?parts:parts.filter(part=>part.group===activePartGroup);
+ for(const p of visibleParts){const b=document.createElement("button");b.className="part"+(placing===p.id?" selected":"");b.dataset.id=p.id;b.innerHTML='<svg viewBox="0 0 50 38">'+partIcon(p)+'</svg><span><strong>'+p.name+'</strong><small>'+p.desc+'</small></span>';b.onclick=()=>{if(sequencePreview){sequencePreview=false;for(const obj of instances)obj.visible=true}placing=p.id;setSelected(null);updateCatalog();refreshStepControls();msg("Placement mode · Step "+(currentStep+1)+" · "+p.name+".");};host.appendChild(b)}
 }
 function previewHole(point){
  const previewId=placing||(dragState&&!connections.some(c=>c.from.partId===dragState.root.userData.id||c.to.partId===dragState.root.userData.id)?dragState.root.userData.partId:null);
@@ -778,7 +840,7 @@ async function initializeLDraw(){
   libraryStatus.textContent="LDraw: loading materials · "+LDRAW_SHA.slice(0,8);
   await loader.preloadMaterials(LDRAW_ROOT+"colors/ldcfgalt.ldr");
   window.ldrawLoader=loader;window.ldrawState="ready";
-  libraryStatus.textContent="LDraw: ready · pinned "+LDRAW_SHA.slice(0,8)+" · 4 parts";
+  libraryStatus.textContent="LDraw: ready · pinned "+LDRAW_SHA.slice(0,8)+" · "+parts.length+" parts";
   for(const root of [...instances])attachLDrawPart(root,partMap.get(root.userData.partId));
  }catch(err){window.ldrawState="fallback";window.ldrawError=String(err);libraryStatus.textContent="LDraw unavailable · schematic parts active";recentErrors.push({type:"ldraw",message:String(err),at:new Date().toISOString()});}
 }
