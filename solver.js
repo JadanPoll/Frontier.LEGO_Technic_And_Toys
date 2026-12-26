@@ -413,5 +413,137 @@ export function createSolver({ THREE, partMap, pitch = 22 }) {
     };
   }
 
-  return Object.freeze({ buildGraph, solveStep, gearPitchRadius, getPartPorts });
+  /**
+   * Exact Willis-equation planetary / epicyclic gearset solver.
+   * Convention matches Three.js Y-up right-handed rotation.y = +theta:
+   *   planet world pos = (rOrbit * cos(a), y, -rOrbit * sin(a)) where a = phi + thetaC
+   *   (omegaS - omegaC) / (omegaR - omegaC) = -zR / zS
+   */
+  function solvePlanetary({ system, omega = 2.0, dt = 0.016, hold = "ring" }) {
+    const { zS = 12, zP = 12, zR = 36, rOrbit, sun, ring, carrier, planets = [], state } = system;
+    if (!state) return null;
+    const ratioRS = zR / zS;
+    const ratioSP = zS / zP;
+    const ratioSR = zS / zR;
+
+    let omegaS = 0, omegaC = 0, omegaR = 0, effectiveRatio = 1, label = "";
+    if (hold === "ring") {
+      // Sun drives, Ring fixed -> Carrier output (high-torque reduction)
+      omegaS = omega;
+      omegaR = 0;
+      omegaC = omegaS / (1 + ratioRS);
+      effectiveRatio = 1 + ratioRS;
+      label = "Hold Ring · " + effectiveRatio.toFixed(1) + ":1";
+    } else if (hold === "carrier") {
+      // Sun drives, Carrier fixed -> Ring output (reverse reduction)
+      omegaS = omega;
+      omegaC = 0;
+      omegaR = -omegaS * ratioSR;
+      effectiveRatio = -ratioRS;
+      label = "Hold Carrier · " + effectiveRatio.toFixed(1) + ":1";
+    } else {
+      // Sun fixed, Carrier drives -> Ring output (overdrive)
+      omegaS = 0;
+      omegaC = omega;
+      omegaR = omegaC * (1 + ratioSR);
+      effectiveRatio = 1 / (1 + ratioSR);
+      label = "Hold Sun · " + effectiveRatio.toFixed(2) + ":1";
+    }
+
+    // Planet world angular velocity: carrier + spin relative to carrier
+    const omegaPWorld = omegaC - (omegaS - omegaC) * ratioSP;
+
+    state.thetaS += omegaS * dt;
+    state.thetaC += omegaC * dt;
+    state.thetaR += omegaR * dt;
+    state.thetaP += omegaPWorld * dt;
+
+    if (sun) sun.rotation.y = state.thetaS;
+    if (ring) ring.rotation.y = state.thetaR;
+    if (carrier) carrier.rotation.y = state.thetaC;
+
+    for (let i = 0; i < planets.length; i++) {
+      const p = planets[i];
+      const a = p.baseAngle + state.thetaC;
+      p.obj.position.x = Math.cos(a) * rOrbit;
+      p.obj.position.z = -Math.sin(a) * rOrbit;
+      p.obj.rotation.y = state.thetaP + (p.phase || 0);
+    }
+
+    return {
+      omegaS,
+      omegaC,
+      omegaR,
+      omegaP: omegaPWorld,
+      effectiveRatio,
+      torqueMul: Math.abs(effectiveRatio),
+      rpm: Math.round(Math.abs(omega) * 9.55),
+      hold,
+      label,
+    };
+  }
+
+  /**
+   * Exact N-joint 3D forward-kinematics (FK) solver for rigid-frame chains.
+   * Each joint carries its downstream link + ALL descendant joints in world space.
+   * joint: { pivotLocal: [x,y,z], axis: [x,y,z], obj, linkObj, linkOffset: [x,y,z], endObj, endOffset: [x,y,z] }
+   */
+  function solveJointTree({ joints, angles }) {
+    if (!joints || !joints.length) return null;
+    const parentPos = new THREE.Vector3(0, 0, 0);
+    const parentQuat = new THREE.Quaternion();
+    const tmpAxis = new THREE.Vector3();
+    const tmpQ = new THREE.Quaternion();
+    const tmpVec = new THREE.Vector3();
+
+    for (let i = 0; i < joints.length; i++) {
+      const j = joints[i];
+      const ang = angles[i] || 0;
+
+      // Move joint pivot from previous frame into world space
+      if (j.pivotLocal) {
+        tmpVec.set(j.pivotLocal[0], j.pivotLocal[1], j.pivotLocal[2]).applyQuaternion(parentQuat);
+        parentPos.add(tmpVec);
+      }
+
+      // Apply local joint rotation in parent frame
+      tmpAxis.set(j.axis[0], j.axis[1], j.axis[2]).normalize();
+      tmpQ.setFromAxisAngle(tmpAxis, ang);
+      parentQuat.multiply(tmpQ);
+
+      // Update joint hub/pin object
+      if (j.obj) {
+        j.obj.position.copy(parentPos);
+        j.obj.quaternion.copy(parentQuat);
+        if (j.hubOffsetQuat) j.obj.quaternion.multiply(j.hubOffsetQuat);
+      }
+
+      // Update rigidly attached link beam
+      if (j.linkObj) {
+        const off = j.linkOffset || [0, 0, 0];
+        tmpVec.set(off[0], off[1], off[2]).applyQuaternion(parentQuat);
+        j.linkObj.position.copy(parentPos).add(tmpVec);
+        j.linkObj.quaternion.copy(parentQuat);
+        if (j.linkOffsetQuat) j.linkObj.quaternion.multiply(j.linkOffsetQuat);
+      }
+    }
+
+    // Return world-space end-effector position
+    const last = joints[joints.length - 1];
+    const tip = parentPos.clone();
+    if (last?.tipOffset) {
+      tip.add(tmpVec.set(last.tipOffset[0], last.tipOffset[1], last.tipOffset[2]).applyQuaternion(parentQuat));
+    }
+    if (last?.endObj) {
+      last.endObj.position.copy(tip);
+      last.endObj.quaternion.copy(parentQuat);
+    }
+
+    return {
+      jointCount: joints.length,
+      endEffector: [Math.round(tip.x), Math.round(tip.y), Math.round(tip.z)],
+    };
+  }
+
+  return Object.freeze({ buildGraph, solveStep, solvePlanetary, solveJointTree, gearPitchRadius, getPartPorts });
 }

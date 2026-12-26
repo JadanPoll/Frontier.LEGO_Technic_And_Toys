@@ -98,9 +98,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .motion-settings>summary::-webkit-details-marker{display:none}
 .motion-options{position:absolute;right:0;bottom:calc(100% + 6px);display:grid;gap:6px;padding:8px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 22px #14233624;z-index:12}
 .motion-options label{display:flex;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap}
-.mech-banner{display:flex;align-items:center;gap:8px}
+.mech-banner{display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:360px}
 .mech-banner button.primary{background:var(--orange);border-color:var(--orange)}
-.mech-banner[hidden],.motion-hud[hidden],.selection-hud[hidden]{display:none!important}
+.mech-banner[hidden],.motion-hud[hidden],.selection-hud[hidden],#armSliders[hidden]{display:none!important}
 .pose-control{flex:1;display:flex;align-items:center}
 .overlap-picker{position:absolute;z-index:10;width:min(230px,calc(100% - 16px));max-height:50%;overflow:auto;padding:9px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 34px #14233630}
 .overlap-picker strong{display:block;margin:1px 2px 7px;font-size:11px}
@@ -217,7 +217,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
       <span class="stepper" aria-label="Steps"><button id="stepPrev" title="Previous step">‹</button><span id="stepLabel" class="step-label">1</span><button id="stepNext" title="Next step">›</button><button id="stepPreview" title="Step preview" aria-label="Preview build steps">👁</button></span>
       <details id="explodeMenu" class="tool-menu"><summary title="Explode / blow-up view" aria-label="Explode view">💥</summary><div class="tool-popover explode-popover"><div class="explode-row"><span>Explode</span><input id="explodeSlider" type="range" min="0" max="100" value="0" aria-label="Explode view"><b id="explodeVal">0%</b></div></div></details>
       <details id="presetsMenu" class="tool-menu"><summary title="Starter builds & live mechanisms" aria-label="Presets">★</summary><div class="tool-popover">
-        <button class="preset-btn" data-preset="unbraced-challenge">⚡ Unbraced Gearbox (Challenge)</button>
+        <button class="preset-btn" data-preset="planetary">◎ Planetary 4:1</button>
+        <button class="preset-btn" data-preset="robot-arm">🦾 N-Joint Arm</button>
+        <button class="preset-btn" data-preset="unbraced-challenge">⚡ Unbraced Gearbox</button>
         <button class="preset-btn" data-preset="rack-pinion">⚙ Rack &amp; Pinion</button>
         <button class="preset-btn" data-preset="gear-train">⚙ 3:1 Gear Train</button>
         <button class="preset-btn" data-preset="hinge-arm">⟐ Twin-Beam Hinge</button>
@@ -238,7 +240,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
         <div class="motion-controls"><button id="motionToggle" class="primary" title="Play or pause">▶</button><label class="pose-control"><span class="visually-hidden">Pose</span><input id="motionAngle" type="range" min="-90" max="90" step="1" value="0"></label><button id="motionAddPose" title="Save pose">＋</button><details id="motionSettings" class="motion-settings"><summary title="Settings">⚙</summary><div class="motion-options"><label>Range <select id="motionRange"><option value="30">±30°</option><option value="45" selected>±45°</option><option value="90">±90°</option></select></label><label>Speed <select id="motionSpeed"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div></details></div>
         <div class="motion-foot"><span id="motionFrameCount"></span></div>
       </div>
-      <div id="mechBanner" class="mech-banner" hidden><button id="mechToggle" class="primary">❚❚</button><button id="mechSpeed" title="Change speed">1×</button><button id="mechMode" title="Toggle Ideal kinematics vs Live Physics (bracing & tooth-skip)">Physics</button><span id="mechReadout">Live</span></div>
+      <div id="mechBanner" class="mech-banner" hidden><button id="mechToggle" class="primary">❚❚</button><button id="mechSpeed" title="Change speed">1×</button><button id="mechMode" title="Toggle Ideal kinematics vs Live Physics (bracing & tooth-skip)">Physics</button><button id="mechHold" hidden title="Switch held planetary element: Ring / Carrier / Sun">Hold: Ring</button><button id="armAddJoint" hidden title="Add another FK joint to the robotic arm">＋ Joint</button><span id="mechReadout">Live</span><div id="armSliders" hidden style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;width:100%;padding-top:4px;border-top:1px solid #d5dfe9"></div></div>
     </div>
     <div id="selectionHud" class="selection-hud" hidden>
       <div class="selection-head"><span id="selectionName" class="selection-name"></span><button id="selectionClose" class="icon-btn" style="width:24px;min-width:24px;height:24px;min-height:24px" title="Done" aria-label="Deselect">×</button></div>
@@ -466,6 +468,7 @@ const parts=[
  {id:"32270.dat",name:"Bevel gear · 12T",desc:"Compact right-angle gear",color:0x2582d8,kind:"gear",teeth:12,group:"Motion"},
  {id:"32269.dat",name:"Bevel gear · 20T",desc:"Double-bevel transfer gear",color:0x2582d8,kind:"gear",teeth:20,group:"Motion"},
  {id:"32498.dat",name:"Bevel gear · 36T",desc:"Large reduction gear",color:0x2582d8,kind:"gear",teeth:36,group:"Motion"},
+ {id:"ring36.proc",name:"Ring gear · 36T",desc:"Internal toothed ring for planetary sets",color:0xe3a326,kind:"ring",teeth:36,group:"Motion"},
  {id:"4716.dat",name:"Worm gear · 2L",desc:"Slow drive · high reduction",color:0xe3a326,kind:"worm",length:44,group:"Motion"},
  {id:"32132.dat",name:"Gear rack · 1 × 12",desc:"Turns gear rotation into travel",holes:12,color:0xe3a326,kind:"rack",group:"Motion"}
 ];
@@ -526,6 +529,20 @@ function gearGeometry(teeth,thickness=9){
  shape.closePath();const hole=new THREE.Path();hole.absarc(0,0,3.4,0,Math.PI*2,true);shape.holes.push(hole);
  return new THREE.ExtrudeGeometry(shape,{depth:thickness,bevelEnabled:false,curveSegments:4});
 }
+function ringGearGeometry(teeth=36,thickness=10){
+ const rPitch=teeth*1.1*0.94,rOuter=rPitch+11.5;
+ const shape=new THREE.Shape();shape.absarc(0,0,rOuter,0,Math.PI*2,false);
+ // Inner toothed cutout: tips point INWARD toward the planet gears
+ const hole=new THREE.Path(),count=teeth*4;
+ for(let i=count-1;i>=0;i--){
+  const angle=i/count*Math.PI*2;
+  const r=[rPitch+2.4,rPitch-2.0,rPitch-2.0,rPitch+2.4][i%4];
+  const x=Math.cos(angle)*r,y=Math.sin(angle)*r;
+  if(i===count-1)hole.moveTo(x,y);else hole.lineTo(x,y);
+ }
+ hole.closePath();shape.holes.push(hole);
+ return new THREE.ExtrudeGeometry(shape,{depth:thickness,bevelEnabled:false,curveSegments:28});
+}
 function rackGeometry(holes){
  const length=(holes-1)*pitch+16,width=16,shape=new THREE.Shape(),toothHeight=5,teeth=holes*2,step=length/teeth;
  shape.moveTo(-length/2,-width/2);shape.lineTo(length/2,-width/2);shape.lineTo(length/2,width/2);
@@ -549,6 +566,7 @@ function createMesh(def){
  else if(def.kind==="pin"){geometry=new THREE.CylinderGeometry(4.1,4.1,def.length||BEAM_THICKNESS*2+4,16);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.45})}
  else if(def.kind==="axle"){geometry=crossGeometry(def.length||39);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.4})}
  else if(def.kind==="gear"){geometry=gearGeometry(def.teeth);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.42})}
+ else if(def.kind==="ring"){geometry=ringGearGeometry(def.teeth||36,10);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.4,metalness:.08})}
  else if(def.kind==="rack"){geometry=rackGeometry(def.holes);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.45})}
  else if(def.kind==="angle"){geometry=angleBeamGeometry();material=new THREE.MeshStandardMaterial({color:def.color,roughness:.48})}
  else if(def.kind==="bush"){geometry=bushGeometry(def.length||10);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.45})}
@@ -556,6 +574,7 @@ function createMesh(def){
  const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=true;mesh.receiveShadow=true;
  if(def.kind==="beam"||def.kind==="rack"||def.kind==="angle"){mesh.rotation.x=Math.PI/2;mesh.position.y=BEAM_THICKNESS/2}
  if(def.kind==="gear"){mesh.rotation.x=Math.PI/2;mesh.position.y=4.5}
+ if(def.kind==="ring"){mesh.rotation.x=Math.PI/2;mesh.position.y=5}
  if(def.kind==="axle"){mesh.rotation.x=Math.PI/2;mesh.position.y=(def.length||39)/2}
  if(def.kind==="pin"){mesh.position.y=0}
  if(def.kind==="bush"){mesh.rotation.x=Math.PI/2;mesh.position.y=(def.length||10)/2}
@@ -659,6 +678,7 @@ function partIcon(p){
  const color="#"+p.color.toString(16).padStart(6,"0");
  if(p.kind==="beam"||p.kind==="rack")return '<rect x="3" y="11" width="44" height="16" rx="4" fill="'+color+'"/>'+Array.from({length:p.holes},(_,i)=>'<circle cx="'+(8+i*(34/(p.holes-1||1)))+'" cy="19" r="2.5" fill="#edf1f5"/>').join("")+(p.kind==="rack"?'<path d="M5 10l3-5 3 5 3-5 3 5 3-5 3 5 3-5 3 5 3-5 3 5 3-5 3 5" fill="'+color+'"/>':"");
  if(p.kind==="gear")return '<circle cx="25" cy="19" r="14" fill="'+color+'"/><circle cx="25" cy="19" r="4" fill="#edf1f5"/><path d="M25 4v5m0 20v5M10 19h5m20 0h5M14 8l4 4m14 14 4 4M36 8l-4 4M18 26l-4 4" stroke="#edf1f5" stroke-width="2"/>';
+ if(p.kind==="ring")return '<circle cx="25" cy="19" r="15" fill="'+color+'"/><circle cx="25" cy="19" r="10.5" fill="#edf1f5" stroke="'+color+'" stroke-width="2.2" stroke-dasharray="3 2.5"/>';
  if(p.kind==="bush")return '<circle cx="25" cy="19" r="13" fill="'+color+'"/><circle cx="25" cy="19" r="5" fill="#edf1f5"/>';
  if(p.kind==="angle")return '<path d="M7 9h26v8H15v13H7z" fill="'+color+'"/><circle cx="11" cy="13" r="2" fill="#edf1f5"/><circle cx="23" cy="13" r="2" fill="#edf1f5"/><circle cx="11" cy="24" r="2" fill="#edf1f5"/>';
  if(p.kind==="axle"||p.kind==="worm")return '<rect x="5" y="15" width="40" height="8" rx="3" fill="'+color+'"/><path d="M12 14v10m8-10v10m8-10v10m8-10v10" stroke="#edf1f5" stroke-width="1.4"/>';
@@ -824,7 +844,7 @@ function getPartSnap(def){
  if(gridMode==="fine")return {xz:2,y:2,yOrigin:0};
  // Auto: tailored to each part's real Technic geometry
  const k=def?.kind;
- if(k==="gear"||k==="worm")return {xz:pitch/2,y:4.5,yOrigin:BEAM_THICKNESS/2};
+ if(k==="gear"||k==="ring"||k==="worm")return {xz:pitch/2,y:4.5,yOrigin:BEAM_THICKNESS/2};
  if(k==="bush"&&def?.length===5)return {xz:pitch/2,y:2.5,yOrigin:BEAM_THICKNESS/2};
  if(k==="bush"||k==="axle"||k==="pin")return {xz:pitch/2,y:5,yOrigin:BEAM_THICKNESS/2};
  return {xz:pitch,y:BEAM_THICKNESS/2,yOrigin:0};
@@ -1175,18 +1195,87 @@ document.querySelector("#explodeSlider")?.addEventListener("input",e=>setExplode
 
 var mechSpeedMul=1;
 var physicsMode=true;
+var mechRigGroup=null;
+function clearMechRig(){if(mechRigGroup){scene.remove(mechRigGroup);mechRigGroup=null;}}
 function stopActiveMech(){
+ clearMechRig();
  activeMech=null;mechPlaying=false;mechTime=0;
  const banner=document.querySelector("#mechBanner");if(banner)banner.hidden=true;
+ const h=document.querySelector("#mechHold");if(h)h.hidden=true;
+ const a=document.querySelector("#armAddJoint");if(a)a.hidden=true;
+ const s=document.querySelector("#armSliders");if(s){s.hidden=true;s.innerHTML="";}
 }
-function updateMechBanner(telemetry=null,warnings=null){
- const banner=document.querySelector("#mechBanner"),toggle=document.querySelector("#mechToggle"),spd=document.querySelector("#mechSpeed"),mode=document.querySelector("#mechMode"),readout=document.querySelector("#mechReadout");
+function renderArmSliders(){
+ const box=document.querySelector("#armSliders");
+ if(!box||activeMech?.mode!=="robot-arm"){if(box)box.hidden=true;return}
+ box.hidden=false;box.innerHTML="";
+ activeMech.angles.forEach((ang,i)=>{
+  const wrap=document.createElement("label");
+  wrap.style.cssText="display:inline-flex;align-items:center;gap:3px;font-size:10px;color:#334155";
+  const lbl=document.createElement("span");lbl.textContent="J"+(i+1);lbl.style.fontWeight="700";
+  const inp=document.createElement("input");
+  inp.type="range";inp.min="-120";inp.max="120";inp.step="1";
+  inp.value=String(Math.round(THREE.MathUtils.radToDeg(ang)));
+  inp.style.cssText="width:46px;accent-color:#1267d6;cursor:pointer";
+  inp.dataset.jointIndex=String(i);
+  inp.oninput=()=>{
+   if(activeMech?.mode!=="robot-arm")return;
+   mechPlaying=false;
+   activeMech.angles[i]=THREE.MathUtils.degToRad(Number(inp.value));
+   const fk=solver.solveJointTree({joints:activeMech.joints,angles:activeMech.angles});
+   updateMechBanner(null,null,fk?activeMech.joints.length+"J · ["+fk.endEffector.join(", ")+"]":"");
+  };
+  wrap.append(lbl,inp);box.append(wrap);
+ });
+}
+function addRobotArmJoint(){
+ if(activeMech?.mode!=="robot-arm"||!mechRigGroup)return;
+ const idx=activeMech.joints.length;
+ const linkLen=38;
+ const hubGeo=new THREE.CylinderGeometry(8.5,8.5,14,20);
+ const hubMat=new THREE.MeshStandardMaterial({color:idx%2?0x1f2937:0xe3a326,roughness:.42,metalness:.2});
+ const hub=new THREE.Mesh(hubGeo,hubMat);hub.castShadow=true;hub.receiveShadow=true;
+ mechRigGroup.add(hub);
+ const hubOffsetQuat=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2);
+ const linkWrap=new THREE.Group();
+ const beamInner=createMesh(partMap.get("32523.dat"));
+ beamInner.rotation.set(0,0,Math.PI/2);beamInner.position.set(0,0,0);
+ linkWrap.add(beamInner);
+ mechRigGroup.add(linkWrap);
+ // Move end-effector onto the new last joint
+ const prevLast=activeMech.joints[idx-1];
+ const endObj=prevLast.endObj;
+ prevLast.endObj=null;prevLast.tipOffset=null;
+ activeMech.joints.push({
+  pivotLocal:[0,linkLen,0],
+  axis:[0,0,1],
+  obj:hub,
+  hubOffsetQuat,
+  linkObj:linkWrap,
+  linkOffset:[0,linkLen/2,0],
+  tipOffset:[0,linkLen,0],
+  endObj,
+ });
+ activeMech.angles.push(0.4*(idx%2?1:-1));
+ renderArmSliders();
+ const fk=solver.solveJointTree({joints:activeMech.joints,angles:activeMech.angles});
+ updateMechBanner(null,null,fk?activeMech.joints.length+"J · ["+fk.endEffector.join(", ")+"]":"");
+ msg("Added Joint J"+activeMech.joints.length+" ("+activeMech.joints.length+"-DOF FK arm)");
+}
+function updateMechBanner(telemetry=null,warnings=null,customReadout=null){
+ const banner=document.querySelector("#mechBanner"),toggle=document.querySelector("#mechToggle"),spd=document.querySelector("#mechSpeed"),mode=document.querySelector("#mechMode"),holdBtn=document.querySelector("#mechHold"),addBtn=document.querySelector("#armAddJoint"),slBox=document.querySelector("#armSliders"),readout=document.querySelector("#mechReadout");
  if(!banner||!activeMech){if(banner)banner.hidden=true;return}
  banner.hidden=false;
  toggle.textContent=mechPlaying?"❚❚":"▶";
  if(spd)spd.textContent=(mechSpeedMul===.5?"½":String(mechSpeedMul))+"×";
- if(mode){mode.textContent=physicsMode?"Physics":"Ideal";mode.classList.toggle("primary",physicsMode);}
- if(warnings?.length){
+ const isPlan=activeMech.mode==="planetary",isArm=activeMech.mode==="robot-arm";
+ if(mode){mode.hidden=isPlan||isArm;mode.textContent=physicsMode?"Physics":"Ideal";mode.classList.toggle("primary",physicsMode);}
+ if(holdBtn){holdBtn.hidden=!isPlan;if(isPlan)holdBtn.textContent="Hold: "+activeMech.hold[0].toUpperCase()+activeMech.hold.slice(1);}
+ if(addBtn)addBtn.hidden=!isArm;
+ if(slBox&&!isArm)slBox.hidden=true;
+ if(customReadout){
+  readout.textContent=customReadout;readout.style.color="#0f766e";
+ }else if(warnings?.length){
   readout.textContent="⚠ "+warnings[0];
   readout.style.color=telemetry?.jammed||telemetry?.skipping?"#c62828":"#b54708";
  }else if(telemetry){
@@ -1211,10 +1300,19 @@ document.querySelector("#mechMode")?.addEventListener("click",()=>{
  updateMechBanner();
  msg(physicsMode?"Physics ON · bracing & tooth-skip active":"Ideal mode · smooth kinematics");
 });
+document.querySelector("#mechHold")?.addEventListener("click",()=>{
+ if(activeMech?.mode!=="planetary")return;
+ const order=["ring","carrier","sun"];
+ activeMech.hold=order[(order.indexOf(activeMech.hold)+1)%order.length];
+ updateMechBanner();
+ msg("Planetary · holding "+activeMech.hold);
+});
+document.querySelector("#armAddJoint")?.addEventListener("click",addRobotArmJoint);
 document.querySelector("#selectionMotor")?.addEventListener("click",()=>{
  if(!selected)return;
  const def=partMap.get(selected.userData.partId);
  if(!def||!["gear","axle","worm"].includes(def.kind)){msg("Select a gear, axle, or worm to motorize");return}
+ clearMechRig();
  activeMech={motorId:selected.userData.id,omega:def.kind==="worm"?3.4:2.0,oscillate:false,label:"Motor on "+def.name};
  mechPlaying=true;mechTime=0;updateMechBanner();
  msg("⚡ Motor attached to "+def.name+"!");
@@ -1234,7 +1332,91 @@ function loadPreset(name){
  const gearLayer2Y=gearLayer1Y+9;
  const bushOnG1Y=gearLayer1Y+4.5+5;
 
- if(name==="unbraced-challenge"){
+ if(name==="planetary"){
+  assemblyName="Planetary 4:1 Gearbox";
+  const r12=gearPitchRadius(12),rOrbit=r12*2;
+  // Base mounting plate under center sun
+  makeInstance(partMap.get("32524.dat"),0,0,0,{step:0,y:0});
+  makeInstance(partMap.get("3705.dat"),0,0,0,{step:0,y:6});
+  // Sun gear (12T)
+  const sun=makeInstance(partMap.get("32270.dat"),0,0,0,{step:1,y:gearLayer1Y});
+  // Internal Ring Gear (36T) framing all 3 planets exactly!
+  const ring=makeInstance(partMap.get("ring36.proc"),0,0,Math.PI/36,{step:1,y:gearLayer1Y-0.5});
+  // 3 planet gears (12T) spaced 120° apart on exact pitch circle
+  const planets=[];
+  for(let i=0;i<3;i++){
+   const baseAngle=i*2*Math.PI/3;
+   const px=Math.cos(baseAngle)*rOrbit,pz=-Math.sin(baseAngle)*rOrbit;
+   const pObj=makeInstance(partMap.get("32270.dat"),px,pz,Math.PI/12,{step:2,y:gearLayer1Y});
+   planets.push({obj:pObj,baseAngle,phase:Math.PI/12});
+  }
+  // Visual 3-spoke rigid carrier frame on top so you SEE the carrier orbit!
+  mechRigGroup=new THREE.Group();
+  const carrier=new THREE.Group();
+  carrier.position.set(0,gearLayer1Y+7.5,0);
+  const armMat=new THREE.MeshStandardMaterial({color:0x1f2937,roughness:.4,metalness:.25});
+  const centerCap=new THREE.Mesh(new THREE.CylinderGeometry(7,7,4,18),armMat);
+  centerCap.castShadow=true;carrier.add(centerCap);
+  for(let i=0;i<3;i++){
+   const a=i*2*Math.PI/3;
+   const spoke=new THREE.Mesh(new THREE.BoxGeometry(rOrbit,3.5,6),armMat);
+   spoke.position.set(Math.cos(a)*rOrbit/2,0,-Math.sin(a)*rOrbit/2);
+   spoke.rotation.y=a;spoke.castShadow=true;carrier.add(spoke);
+   const pin=new THREE.Mesh(new THREE.CylinderGeometry(3.6,3.6,12,14),new THREE.MeshStandardMaterial({color:0xe3a326,roughness:.35}));
+   pin.position.set(Math.cos(a)*rOrbit,-4,-Math.sin(a)*rOrbit);
+   pin.castShadow=true;carrier.add(pin);
+  }
+  mechRigGroup.add(carrier);scene.add(mechRigGroup);
+  activeMech={
+   mode:"planetary",
+   hold:"ring",
+   omega:2.4,
+   system:{zS:12,zP:12,zR:36,rOrbit,sun,ring,carrier,planets,state:{thetaS:0,thetaC:0,thetaR:0,thetaP:0}},
+   label:"Planetary · Hold Ring 4.0:1",
+  };
+  mechPlaying=true;mechTime=0;
+  camera.position.set(0,155,115);controls.target.set(0,14,0);
+  msg("◎ Planetary 4:1 · exact Willis equation! Tap Hold to switch output.");
+ }else if(name==="robot-arm"){
+  assemblyName="N-Joint FK Robotic Arm";
+  makeInstance(partMap.get("32524.dat"),0,0,0,{step:0,y:0});
+  mechRigGroup=new THREE.Group();
+  const baseMat=new THREE.MeshStandardMaterial({color:0x1f2937,roughness:.45,metalness:.2});
+  const baseCyl=new THREE.Mesh(new THREE.CylinderGeometry(18,22,12,24),baseMat);
+  baseCyl.position.set(0,16,0);baseCyl.castShadow=true;baseCyl.receiveShadow=true;
+  mechRigGroup.add(baseCyl);
+  const joints=[],linkLen=38;
+  const hubOffsetQuat=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2);
+  // Joint 1: Base Yaw (Y axis)
+  const j1Hub=new THREE.Mesh(new THREE.CylinderGeometry(12,12,16,20),new THREE.MeshStandardMaterial({color:0xe3a326,roughness:.4,metalness:.15}));
+  j1Hub.castShadow=true;mechRigGroup.add(j1Hub);
+  joints.push({pivotLocal:[0,26,0],axis:[0,1,0],obj:j1Hub,linkObj:null});
+  // Joints 2 & 3: Shoulder & Elbow Pitch (Z axis)
+  const endTip=new THREE.Mesh(new THREE.SphereGeometry(6.5,16,16),new THREE.MeshStandardMaterial({color:0x06b6d4,emissive:0x0891b2,emissiveIntensity:.35,roughness:.25}));
+  endTip.castShadow=true;mechRigGroup.add(endTip);
+  for(let i=0;i<2;i++){
+   const hub=new THREE.Mesh(new THREE.CylinderGeometry(8.5,8.5,14,20),new THREE.MeshStandardMaterial({color:i%2?0xe3a326:0x1f2937,roughness:.42,metalness:.2}));
+   hub.castShadow=true;mechRigGroup.add(hub);
+   const linkWrap=new THREE.Group();
+   const beamInner=createMesh(partMap.get("32523.dat"));
+   beamInner.rotation.set(0,0,Math.PI/2);beamInner.position.set(0,0,0);
+   linkWrap.add(beamInner);mechRigGroup.add(linkWrap);
+   joints.push({
+    pivotLocal:[0,i===0?12:linkLen,0],
+    axis:[0,0,1],
+    obj:hub,hubOffsetQuat,
+    linkObj:linkWrap,linkOffset:[0,linkLen/2,0],
+    ...(i===1?{tipOffset:[0,linkLen,0],endObj:endTip}:{}),
+   });
+  }
+  scene.add(mechRigGroup);
+  activeMech={mode:"robot-arm",joints,angles:[0,0.45,-0.65],label:"3-Joint FK Arm"};
+  mechPlaying=true;mechTime=0;
+  renderArmSliders();
+  solver.solveJointTree({joints,angles:activeMech.angles});
+  camera.position.set(145,135,190);controls.target.set(0,68,0);
+  msg("🦾 3-Joint FK Arm · tap ＋ Joint to extend to N joints!");
+ }else if(name==="unbraced-challenge"){
   assemblyName="Unbraced Gearbox Challenge";
   const r12=gearPitchRadius(12),r36=gearPitchRadius(36);
   const x1=-22,x2=x1+r12+r36;
@@ -1337,6 +1519,32 @@ function updateActiveMech(delta){
  if(!activeMech||!mechPlaying||explodeAmount>0.01)return;
  const step=delta*mechSpeedMul;
  mechTime+=step;
+ if(activeMech.mode==="planetary"){
+  const res=solver.solvePlanetary({
+   system:activeMech.system,
+   omega:activeMech.omega,
+   dt:step,
+   hold:activeMech.hold,
+  });
+  if(res)updateMechBanner(null,null,res.label+" · "+res.torqueMul.toFixed(2)+"× torque");
+  return;
+ }
+ if(activeMech.mode==="robot-arm"){
+  const n=activeMech.joints.length;
+  for(let i=0;i<n;i++){
+   activeMech.angles[i]=i===0
+    ? Math.sin(mechTime*0.55)*1.1
+    : Math.sin(mechTime*(0.85+i*0.18)+i*0.9)*0.65;
+  }
+  const fk=solver.solveJointTree({joints:activeMech.joints,angles:activeMech.angles});
+  const slInputs=document.querySelectorAll("#armSliders input[data-joint-index]");
+  for(const inp of slInputs){
+   const idx=Number(inp.dataset.jointIndex);
+   if(idx<activeMech.angles.length)inp.value=String(Math.round(THREE.MathUtils.radToDeg(activeMech.angles[idx])));
+  }
+  if(fk)updateMechBanner(null,null,fk.jointCount+"J FK · ["+fk.endEffector.join(", ")+"]");
+  return;
+ }
  const omega=activeMech.oscillate
   ? Math.cos(mechTime*1.35)*1.8
   : activeMech.omega;
