@@ -219,7 +219,7 @@ try {
   const fallbackRoot = revision
     ? "https://raw.githack.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/" + revision + "/"
     : "./";
-  const moduleNames = ["three", "connectors.js", "build-language.js", "history.js", "release.js", "OrbitControls.js", "LDrawLoader.js", "LDrawConditionalLineMaterial.js"];
+  const moduleNames = ["three", "connectors.js", "build-language.js", "history.js", "release.js", "OrbitControls.js", "LDrawLoader.js"];
   window.__LEGO_IMPORT_RESULTS__ = moduleNames.map((module) => ({ module, state: "loading", source: null, url: null, error: null }));
   const recordImport = (module, state, source, url, error = null) => {
     const index = window.__LEGO_IMPORT_RESULTS__.findIndex((row) => row.module === module);
@@ -258,7 +258,6 @@ try {
     ["release.js", sourceRoot + "release.js", ["APP_VERSION", "buildCommit", "initializeReleaseBadge"], () => importProjectModule("release.js")],
     ["OrbitControls.js", threeRoot + "examples/jsm/controls/OrbitControls.js", ["OrbitControls"], () => import(threeRoot + "examples/jsm/controls/OrbitControls.js")],
     ["LDrawLoader.js", threeRoot + "examples/jsm/loaders/LDrawLoader.js", ["LDrawLoader"], () => import(threeRoot + "examples/jsm/loaders/LDrawLoader.js")],
-    ["LDrawConditionalLineMaterial.js", threeRoot + "examples/jsm/materials/LDrawConditionalLineMaterial.js", ["LDrawConditionalLineMaterial"], () => import(threeRoot + "examples/jsm/materials/LDrawConditionalLineMaterial.js")],
   ];
   for (const [name, url] of moduleLoads) moduleUrls[name] = url;
   const results = await Promise.allSettled(moduleLoads.map(async ([name, url, requiredExports, load]) => {
@@ -288,14 +287,13 @@ try {
   document.querySelector("#libraryStatus").textContent = "Could not load workbench modules · " + String(error?.message || error).slice(0, 140);
 }
 if (dependencies) {
-  const [THREE, connectorModule, buildLanguageModule, historyModule, releaseModule, orbitModule, ldrawModule, conditionalModule] = dependencies;
+  const [THREE, connectorModule, buildLanguageModule, historyModule, releaseModule, orbitModule, ldrawModule] = dependencies;
   const { BEAM_THICKNESS, createConnectorSystem } = connectorModule;
   const { createBuildLanguage } = buildLanguageModule;
   const { createHistory } = historyModule;
   const { APP_VERSION, buildCommit, initializeReleaseBadge } = releaseModule;
   const { OrbitControls } = orbitModule;
   const { LDrawLoader } = ldrawModule;
-  const { LDrawConditionalLineMaterial } = conditionalModule;
   clearTimeout(startupTimer);
   startupStatus.style.pointerEvents = "none";
   startupStatus.onclick = null;
@@ -585,7 +583,7 @@ new ResizeObserver(resize).observe(document.querySelector("#viewport"));resize()
 initializeLDraw();initializeReleaseBadge(document.querySelector("#version"));initializeDiagnostics();window.__LEGO_WORKBENCH_READY__=true;
 
 async function initializeLDraw(){
- const loader=new LDrawLoader();loader.setPartsLibraryPath(LDRAW_ROOT);loader.setConditionalLineMaterial(LDrawConditionalLineMaterial);
+ const loader=new LDrawLoader();loader.setPartsLibraryPath(LDRAW_ROOT);
  try{
   libraryStatus.textContent="LDraw: loading materials · "+LDRAW_SHA.slice(0,8);
   await loader.preloadMaterials(LDRAW_ROOT+"colors/ldcfgalt.ldr");
