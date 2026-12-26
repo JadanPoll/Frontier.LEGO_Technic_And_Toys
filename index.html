@@ -47,20 +47,43 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
   const path = location.pathname.split("/").filter(Boolean);
   const current = path.length === 4 && path[0] === owner && path[1] === repository &&
     /^[a-f0-9]{40}$/i.test(path[2]) && path[3] === "index.html" ? path[2] : null;
-  const request = fetch("https://api.github.com/repos/" + owner + "/" + repository + "/commits/main", {
+  const latestUrl = (sha) => "https://raw.githack.com/" + owner + "/" + repository + "/" + sha + "/index.html";
+  const paint = (state) => {
+    window.__LEGO_RELEASE_STATE__ = state;
+    const badge = document.querySelector("#version");
+    if (!badge) return;
+    if (state.sha) {
+      badge.href = latestUrl(state.sha);
+      badge.textContent = "v0.8.1 · " + state.sha.slice(0, 7);
+      badge.title = "LEGO Workbench v0.8.1 · latest main " + state.sha + " · open current build";
+      badge.dataset.state = "current";
+    } else {
+      badge.href = latestUrl("main");
+      badge.textContent = "v0.8.1 · check unavailable";
+      badge.title = "LEGO Workbench v0.8.1 · latest commit check unavailable (" + String(state.error?.message || state.error) + ")";
+      badge.dataset.state = "offline";
+    }
+    badge.setAttribute("aria-label", badge.title);
+  };
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), 6000);
+  const check = fetch("https://api.github.com/repos/" + owner + "/" + repository + "/commits/main", {
     cache: "no-store",
+    signal: controller.signal,
     headers: { Accept: "application/vnd.github+json" },
   }).then((response) => {
     if (!response.ok) throw new Error("GitHub API " + response.status);
     return response.json();
   }).then(({ sha }) => {
     if (!/^[a-f0-9]{40}$/i.test(sha || "")) throw new Error("GitHub returned an invalid commit");
-    if (location.hostname === "raw.githack.com" && current !== sha) {
-      location.replace("https://raw.githack.com/" + owner + "/" + repository + "/" + sha + "/index.html");
-    }
+    if (location.hostname === "raw.githack.com" && current !== sha) location.replace(latestUrl(sha));
     return { sha };
-  }).catch((error) => ({ error }));
-  window.__LEGO_RELEASE_CHECK__ = request;
+  }).catch((error) => ({ error })).finally(() => clearTimeout(deadline));
+  window.__LEGO_RELEASE_CHECK__ = check;
+  check.then(paint);
+  setTimeout(() => {
+    if (!window.__LEGO_RELEASE_STATE__) paint({ error: new Error("GitHub check timed out") });
+  }, 6500);
 })();
 </script>
 </head>
@@ -98,15 +121,49 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
   </aside>
 </main>
 <script type="module">
-import * as THREE from "three";
-import { BEAM_THICKNESS, createConnectorSystem } from "./connectors.js";
-import { createBuildLanguage } from "./build-language.js";
-import { createHistory } from "./history.js";
-import { APP_VERSION, buildCommit, initializeReleaseBadge } from "./release.js";
-import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/controls/OrbitControls.js";
-import { LDrawLoader } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/loaders/LDrawLoader.js";
-import { LDrawConditionalLineMaterial } from "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/materials/LDrawConditionalLineMaterial.js";
+const startupStatus = document.querySelector("#status");
+startupStatus.textContent = "Loading workbench engine…";
+const startupTimer = setTimeout(() => {
+  if (window.__LEGO_WORKBENCH_READY__) return;
+  startupStatus.textContent = "Still waiting for workbench modules · tap to retry";
+  startupStatus.style.pointerEvents = "auto";
+  startupStatus.style.cursor = "pointer";
+  startupStatus.onclick = () => location.reload();
+}, 8000);
 
+let dependencies;
+try {
+  dependencies = await Promise.all([
+    import("three"),
+    import("./connectors.js"),
+    import("./build-language.js"),
+    import("./history.js"),
+    import("./release.js"),
+    import("https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/controls/OrbitControls.js"),
+    import("https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/loaders/LDrawLoader.js"),
+    import("https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/materials/LDrawConditionalLineMaterial.js"),
+  ]);
+} catch (error) {
+  clearTimeout(startupTimer);
+  startupStatus.textContent = "Workbench modules unavailable · tap to retry";
+  startupStatus.style.pointerEvents = "auto";
+  startupStatus.style.cursor = "pointer";
+  startupStatus.onclick = () => location.reload();
+  document.querySelector("#libraryStatus").textContent = "Could not load workbench modules · " + String(error?.message || error).slice(0, 140);
+}
+if (dependencies) {
+  const [THREE, connectorModule, buildLanguageModule, historyModule, releaseModule, orbitModule, ldrawModule, conditionalModule] = dependencies;
+  const { BEAM_THICKNESS, createConnectorSystem } = connectorModule;
+  const { createBuildLanguage } = buildLanguageModule;
+  const { createHistory } = historyModule;
+  const { APP_VERSION, buildCommit, initializeReleaseBadge } = releaseModule;
+  const { OrbitControls } = orbitModule;
+  const { LDrawLoader } = ldrawModule;
+  const { LDrawConditionalLineMaterial } = conditionalModule;
+  window.__LEGO_WORKBENCH_READY__ = true;
+  clearTimeout(startupTimer);
+  startupStatus.style.pointerEvents = "none";
+  startupStatus.onclick = null;
 const LDRAW_SHA="1f24cac1821b9a86a5a84cd3a40291aad24679b3";
 const LDRAW_ROOT="https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/"+LDRAW_SHA+"/complete/ldraw/";
 
@@ -428,6 +485,7 @@ function initializeDiagnostics(){
 }
 
 function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
+}
 </script>
 </body>
 </html>
