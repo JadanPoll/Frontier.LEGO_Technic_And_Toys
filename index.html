@@ -40,34 +40,41 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js"}}
 </script>
 <meta name="application-version" content="0.8.1">
+<meta name="application-repository" content="JadanPoll/Frontier.LEGO_Technic_And_Toys">
 <script>
 (() => {
-  const owner = "JadanPoll";
-  const repository = "Frontier.LEGO_Technic_And_Toys";
-  const path = location.pathname.split("/").filter(Boolean);
-  const current = path.length === 4 && path[0] === owner && path[1] === repository &&
-    /^[a-f0-9]{40}$/i.test(path[2]) && path[3] === "index.html" ? path[2] : null;
-  const latestUrl = (sha) => "https://raw.githack.com/" + owner + "/" + repository + "/" + sha + "/index.html";
+  const repository = document.querySelector('meta[name="application-repository"]').content;
+  const [owner, name] = repository.split("/");
+  const parts = location.pathname.split("/").filter(Boolean);
+  const current = parts.length === 4 && parts[0] === owner && parts[1] === name &&
+    /^[a-f0-9]{40}$/i.test(parts[2]) && parts[3] === "index.html" ? parts[2] : null;
+  let cached = null;
+  try {
+    const candidate = localStorage.getItem("lego-workbench.latest-commit");
+    if (/^[a-f0-9]{40}$/i.test(candidate || "")) cached = candidate;
+  } catch {}
+  const known = current || cached;
+  const pageUrl = (sha) => "https://rawcdn.githack.com/" + repository + "/" + sha + "/index.html";
+  const mutableUrl = "https://raw.githack.com/" + repository + "/refs/heads/main/index.html";
+  const hosted = location.hostname.endsWith("githack.com");
   const paint = (state) => {
     window.__LEGO_RELEASE_STATE__ = state;
     const badge = document.querySelector("#version");
     if (!badge) return;
-    if (state.sha) {
-      badge.href = latestUrl(state.sha);
-      badge.textContent = "v0.8.1 · " + state.sha.slice(0, 7);
-      badge.title = "LEGO Workbench v0.8.1 · latest main " + state.sha + " · open current build";
-      badge.dataset.state = "current";
-    } else {
-      badge.href = latestUrl("main");
-      badge.textContent = "v0.8.1 · check unavailable";
-      badge.title = "LEGO Workbench v0.8.1 · latest commit check unavailable (" + String(state.error?.message || state.error) + ")";
-      badge.dataset.state = "offline";
-    }
+    const sha = state.sha || known;
+    badge.href = sha ? pageUrl(sha) : mutableUrl;
+    badge.textContent = state.error
+      ? "v0.8.1" + (sha ? " · offline · " + sha.slice(0, 7) : " · check unavailable")
+      : "v0.8.1 · " + sha.slice(0, 7);
+    badge.title = state.error
+      ? "LEGO Workbench v0.8.1 · latest check unavailable" + (sha ? " · using known build " + sha : "")
+      : "LEGO Workbench v0.8.1 · latest main " + sha + " · open current build";
     badge.setAttribute("aria-label", badge.title);
+    badge.dataset.state = state.error ? "offline" : "current";
   };
   const controller = new AbortController();
   const deadline = setTimeout(() => controller.abort(), 6000);
-  const check = fetch("https://api.github.com/repos/" + owner + "/" + repository + "/commits/main", {
+  const check = fetch("https://api.github.com/repos/" + repository + "/commits/main", {
     cache: "no-store",
     signal: controller.signal,
     headers: { Accept: "application/vnd.github+json" },
@@ -76,13 +83,21 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
     return response.json();
   }).then(({ sha }) => {
     if (!/^[a-f0-9]{40}$/i.test(sha || "")) throw new Error("GitHub returned an invalid commit");
-    if (location.hostname === "raw.githack.com" && current !== sha) location.replace(latestUrl(sha));
-    return { sha };
-  }).catch((error) => ({ error })).finally(() => clearTimeout(deadline));
+    try { localStorage.setItem("lego-workbench.latest-commit", sha); } catch {}
+    const state = { sha };
+    paint(state);
+    if (hosted && current !== sha) location.replace(pageUrl(sha));
+    return state;
+  }).catch((error) => {
+    const state = { sha: known, error };
+    paint(state);
+    if (hosted && known && current !== known) location.replace(pageUrl(known));
+    return state;
+  }).finally(() => clearTimeout(deadline));
   window.__LEGO_RELEASE_CHECK__ = check;
   check.then(paint);
   setTimeout(() => {
-    if (!window.__LEGO_RELEASE_STATE__) paint({ error: new Error("GitHub check timed out") });
+    if (!window.__LEGO_RELEASE_STATE__) paint({ sha: known, error: new Error("GitHub check timed out") });
   }, 6500);
 })();
 </script>
@@ -133,12 +148,19 @@ const startupTimer = setTimeout(() => {
 
 let dependencies;
 try {
+  const releaseState = await (window.__LEGO_RELEASE_CHECK__ || Promise.resolve({ error: new Error("Release check unavailable") }));
+  const currentPath = location.pathname.split("/").filter(Boolean);
+  const currentCommit = /^[a-f0-9]{40}$/i.test(currentPath[2] || "") ? currentPath[2] : null;
+  const revision = releaseState.sha || currentCommit;
+  const sourceRoot = revision
+    ? "https://rawcdn.githack.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/" + revision + "/"
+    : "./";
   dependencies = await Promise.all([
     import("three"),
-    import("./connectors.js"),
-    import("./build-language.js"),
-    import("./history.js"),
-    import("./release.js"),
+    import(sourceRoot + "connectors.js"),
+    import(sourceRoot + "build-language.js"),
+    import(sourceRoot + "history.js"),
+    import(sourceRoot + "release.js"),
     import("https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/controls/OrbitControls.js"),
     import("https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/loaders/LDrawLoader.js"),
     import("https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/materials/LDrawConditionalLineMaterial.js"),
