@@ -22,19 +22,19 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 .hint{font-size:11px;color:var(--muted);margin:11px 3px 0}
 .workspace{position:relative;min-width:0;overflow:hidden;background:radial-gradient(ellipse at 48% 40%,#fff 0,#f2f6f8 72%)}
 #viewport{position:absolute;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}
-.toolbar{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:6px;background:#ffffffed;border:1px solid var(--line);border-radius:11px;box-shadow:0 5px 18px #192d4112;z-index:2}
+.toolbar{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:6px;background:#ffffffed;border:1px solid var(--line);border-radius:11px;box-shadow:0 5px 18px #192d4112;z-index:2}.tool-menu{position:relative;font-size:12px}.tool-menu summary{list-style:none;display:grid;place-items:center;min-height:34px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:white;cursor:pointer;white-space:nowrap}.tool-menu summary::-webkit-details-marker{display:none}.tool-popover{position:absolute;right:0;top:calc(100% + 7px);display:grid;grid-template-columns:repeat(2,max-content);gap:7px;padding:9px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 26px #192d4128;z-index:5}.tool-popover label{display:grid;gap:3px;color:var(--muted);font-size:10px}.tool-popover select{min-height:34px;border:1px solid var(--line);border-radius:7px;background:#fff;padding:5px 7px;font:inherit;color:var(--ink)}
 .toolbar button{padding:7px 9px;font-size:12px;white-space:nowrap}.toolbar button.active{background:var(--blue-pale);border-color:#7eafe9;color:#084fa9}
 .canvasnote{position:absolute;bottom:12px;left:12px;background:#ffffffdf;border:1px solid var(--line);border-radius:9px;padding:7px 9px;color:var(--muted);font-size:11px;pointer-events:none}
 .status{position:absolute;top:68px;left:14px;padding:7px 10px;background:#fff;border:1px solid var(--line);border-radius:9px;color:var(--muted);font-size:11px;pointer-events:none;max-width:250px}
-.inspect-empty{color:var(--muted);font-size:12px;padding:12px 0}
+.library-status{margin:10px 3px 0;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--muted);font-size:11px}.inspect-empty{color:var(--muted);font-size:12px;padding:12px 0}
 .field{margin:12px 0}.field label{display:block;font-size:11px;color:var(--muted);margin-bottom:5px}.field input{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;font:inherit}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}.actions button{font-size:12px;padding:8px 5px}
 .stats{display:grid;grid-template-columns:1fr auto;gap:6px;padding:12px 0;border-top:1px solid var(--line);font-size:12px}.stats span{color:var(--muted)}
 .note{border-top:1px solid var(--line);margin-top:15px;padding-top:12px;color:var(--muted);font-size:11px}
 .footer{display:flex;gap:6px;margin-top:18px}.footer button{flex:1;font-size:11px}
-#loadfile{display:none}
+#loadfile{display:none}.diag-dialog{width:min(680px,calc(100vw - 24px));max-height:calc(100dvh - 28px);padding:0;border:1px solid var(--line);border-radius:14px;color:var(--ink);box-shadow:0 20px 60px #14233640}.diag-dialog::backdrop{background:#17243a66;backdrop-filter:blur(2px)}.diag-body{padding:16px}.diag-title{font-weight:750;font-size:16px}.diag-status{margin:8px 0;color:var(--muted);font-size:12px}.diag-text{width:100%;height:min(48vh,360px);resize:vertical;border:1px solid var(--line);border-radius:8px;padding:10px;background:#f6f8fa;color:var(--ink);font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}.diag-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:9px;flex-wrap:wrap}
 @media(max-width:850px){main{grid-template-columns:205px minmax(280px,1fr)}.right{display:none}}
-@media(max-width:560px){header{height:52px;padding:0 10px}.tag:not(.release-badge){display:none}.release-badge{font-size:11px;min-height:28px;padding:4px 7px}.topbutton{font-size:11px;padding:7px}.title{font-size:13px}main{height:calc(100dvh - 52px);grid-template-columns:132px minmax(0,1fr)}.left{padding:12px 7px}.part{grid-template-columns:1fr;text-align:center;gap:4px;padding:6px}.part.selected{padding:5px}.part svg{margin:auto}.part strong{font-size:10px}.part small{font-size:9px}.toolbar{top:auto;bottom:44px;max-width:calc(100% - 12px);overflow:auto;left:6px;right:6px;transform:none;justify-content:center}.toolbar button,.toolbar select{font-size:10px;padding:7px}.toolbar select{min-height:34px;border:1px solid var(--line);border-radius:7px;background:#fff}.step-label{white-space:nowrap;font-size:10px;color:var(--muted)}.status{top:8px;left:8px;max-width:155px;font-size:10px}.canvasnote{bottom:8px;left:7px;font-size:9px}.hint{font-size:10px}}
+@media(max-width:560px){header{height:52px;padding:0 10px}.tag:not(.release-badge){display:none}.release-badge{font-size:11px;min-height:28px;padding:4px 7px}.topbutton{font-size:11px;padding:7px}.title{font-size:13px}main{height:calc(100dvh - 52px);grid-template-columns:132px minmax(0,1fr)}.left{padding:12px 7px}.part{grid-template-columns:1fr;text-align:center;gap:4px;padding:6px}.part.selected{padding:5px}.part svg{margin:auto}.part strong{font-size:10px}.part small{font-size:9px}.toolbar{top:auto;bottom:44px;max-width:calc(100% - 12px);overflow:visible;left:6px;right:6px;transform:none;justify-content:center;flex-wrap:nowrap}.tool-popover{right:-6px;bottom:calc(100% + 7px);top:auto}.status{top:8px;left:8px;max-width:min(250px,calc(100% - 16px))}.library-status{font-size:9px;padding:6px}.toolbar button,.toolbar select{font-size:10px;padding:7px}.toolbar select{min-height:34px;border:1px solid var(--line);border-radius:7px;background:#fff}.step-label{white-space:nowrap;font-size:10px;color:var(--muted)}.status{top:8px;left:8px;max-width:155px;font-size:10px}.canvasnote{bottom:8px;left:7px;font-size:9px}.hint{font-size:10px}}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js"}}
@@ -120,14 +120,16 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
     <div id="viewport"></div>
     <div class="toolbar">
       <button id="selectTool" class="active">Select</button>
-      <button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button>
+      <button id="undo" disabled title="Undo">↶</button><button id="redo" disabled title="Redo">↷</button>
       <button id="stepPrev" title="Previous build step">Step ‹</button><span id="stepLabel" class="step-label">Step 1</span><button id="stepNext" title="Next build step">Step ›</button><button id="stepPreview">Preview</button>
-      <select id="workPlane" aria-label="Work plane"><option value="XZ">XZ plane</option><option value="XY">XY plane</option><option value="YZ">YZ plane</option></select><select id="rotateAxis" aria-label="Rotation axis"><option value="y">Y axis</option><option value="x">X axis</option><option value="z">Z axis</option></select><button id="rotate">Rotate 90°</button>
-      <button id="duplicate">Duplicate</button>
-      <button id="delete">Delete</button>
-      <button id="home">Reset view</button>
+      <details id="moreTools" class="tool-menu"><summary>Tools</summary><div class="tool-popover">
+        <label>Plane <select id="workPlane" aria-label="Work plane"><option value="XZ">XZ plane</option><option value="XY">XY plane</option><option value="YZ">YZ plane</option></select></label>
+        <label>Rotate around <select id="rotateAxis" aria-label="Rotation axis"><option value="y">Y axis</option><option value="x">X axis</option><option value="z">Z axis</option></select></label>
+        <button id="rotate">Rotate 90°</button><button id="duplicate">Duplicate</button>
+        <button id="delete">Delete</button><button id="home">Reset view</button>
+      </div></details>
     </div>
-    <div id="status" class="status">Choose a part, then tap the grid to place it.</div><div id="libraryStatus" class="status" style="top:112px">LDraw: loading library metadata…</div>
+    <div id="status" class="status">Choose a part, then tap the grid to place it.</div><div id="libraryStatus" class="library-status">LDraw: loading library metadata…</div>
     <div class="canvasnote">Drag to orbit · choose a plane to place or move · R rotates on the chosen axis</div>
   </section>
   <aside class="right">
@@ -135,6 +137,62 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
     <div class="note"><strong>First slice</strong><br>This is an original browser workbench prototype. Its schematic shapes are not an official LDraw part library and do not yet validate every physical connector.</div>
   </aside>
 </main>
+<dialog id="diagDialog" class="diag-dialog" aria-labelledby="diagTitle">
+  <div class="diag-body">
+    <div id="diagTitle" class="diag-title">Workbench diagnostics</div>
+    <div id="diagStatus" class="diag-status" role="status">Startup details</div>
+    <textarea id="diagText" class="diag-text" readonly spellcheck="false" aria-label="Diagnostics report"></textarea>
+    <div class="diag-actions"><button id="diagRefresh">Refresh report</button><button id="diagCopy" class="primary">Copy report</button><button id="diagClose">Close</button></div>
+  </div>
+</dialog>
+<script>
+(() => {
+  const dialog = document.querySelector("#diagDialog");
+  const report = () => ({
+    schema: "frontier.lego.workbench.bootstrap.v1",
+    version: document.querySelector('meta[name="application-version"]')?.content || "unknown",
+    page: location.href,
+    release: window.__LEGO_RELEASE_STATE__ ? {
+      checked: !window.__LEGO_RELEASE_STATE__.error,
+      commit: window.__LEGO_RELEASE_STATE__.sha || null,
+      error: window.__LEGO_RELEASE_STATE__.error?.message || null,
+    } : { checked: false, state: "checking" },
+    engine: {
+      ready: !!window.__LEGO_WORKBENCH_READY__,
+      error: window.__LEGO_WORKBENCH_BOOT_ERROR__ || null,
+    },
+    resources: performance.getEntriesByType("resource").slice(-30).map((entry) => ({
+      url: entry.name,
+      type: entry.initiatorType,
+      ms: Math.round(entry.duration),
+      transferBytes: entry.transferSize || 0,
+    })),
+  });
+  const refresh = () => {
+    document.querySelector("#diagText").value = JSON.stringify(report(), null, 2);
+    document.querySelector("#diagStatus").textContent = window.__LEGO_WORKBENCH_READY__
+      ? "Workbench ready · live engine report"
+      : window.__LEGO_WORKBENCH_BOOT_ERROR__
+        ? "Engine startup failed · bootstrap report"
+        : "Engine is still loading · bootstrap report";
+  };
+  const open = () => { refresh(); dialog.showModal(); };
+  document.querySelector("#diagnostics").addEventListener("click", open);
+  document.querySelector("#diagRefresh").addEventListener("click", refresh);
+  document.querySelector("#diagClose").addEventListener("click", () => dialog.close());
+  document.querySelector("#diagCopy").addEventListener("click", async () => {
+    refresh();
+    const area = document.querySelector("#diagText");
+    try {
+      await navigator.clipboard.writeText(area.value);
+      document.querySelector("#diagStatus").textContent = "Report copied.";
+    } catch {
+      area.focus(); area.select(); document.execCommand("copy");
+      document.querySelector("#diagStatus").textContent = "Report selected for copying.";
+    }
+  });
+})();
+</script>
 <script type="module">
 const startupStatus = document.querySelector("#status");
 startupStatus.textContent = "Loading workbench engine…";
@@ -153,7 +211,7 @@ try {
   const currentCommit = /^[a-f0-9]{40}$/i.test(currentPath[2] || "") ? currentPath[2] : null;
   const revision = releaseState.sha || currentCommit;
   const sourceRoot = revision
-    ? "https://rawcdn.githack.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/" + revision + "/"
+    ? "https://cdn.jsdelivr.net/gh/JadanPoll/Frontier.LEGO_Technic_And_Toys@" + revision + "/"
     : "./";
   dependencies = await Promise.all([
     import("three"),
@@ -167,7 +225,8 @@ try {
   ]);
 } catch (error) {
   clearTimeout(startupTimer);
-  startupStatus.textContent = "Workbench modules unavailable · tap to retry";
+  window.__LEGO_WORKBENCH_BOOT_ERROR__ = String(error?.message || error);
+  startupStatus.textContent = "Workbench modules unavailable · tap to retry · see Diagnostics";
   startupStatus.style.pointerEvents = "auto";
   startupStatus.style.cursor = "pointer";
   startupStatus.onclick = () => location.reload();
