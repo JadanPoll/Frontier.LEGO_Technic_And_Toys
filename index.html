@@ -218,6 +218,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
       <details id="explodeMenu" class="tool-menu"><summary title="Explode / blow-up view" aria-label="Explode view">💥</summary><div class="tool-popover explode-popover"><div class="explode-row"><span>Explode</span><input id="explodeSlider" type="range" min="0" max="100" value="0" aria-label="Explode view"><b id="explodeVal">0%</b></div></div></details>
       <details id="presetsMenu" class="tool-menu"><summary title="Starter builds & live mechanisms" aria-label="Presets">★</summary><div class="tool-popover">
         <button class="preset-btn" data-preset="planetary">◎ Planetary 4:1</button>
+        <button class="preset-btn" data-preset="four-bar">⬡ 4-Bar Linkage</button>
         <button class="preset-btn" data-preset="robot-arm">🦾 N-Joint Arm</button>
         <button class="preset-btn" data-preset="unbraced-challenge">⚡ Unbraced Gearbox</button>
         <button class="preset-btn" data-preset="rack-pinion">⚙ Rack &amp; Pinion</button>
@@ -366,7 +367,7 @@ try {
   const fallbackRoot = revision
     ? "https://raw.githack.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/" + revision + "/"
     : "./";
-  const moduleNames = ["three", "connectors.js", "solver.js", "build-language.js", "history.js", "release.js", "OrbitControls.js", "LDrawLoader.js"];
+  const moduleNames = ["three", "connectors.js", "engine.js", "build-language.js", "history.js", "release.js", "OrbitControls.js", "LDrawLoader.js"];
   window.__LEGO_IMPORT_RESULTS__ = moduleNames.map((module) => ({ module, state: "loading", source: null, url: null, error: null }));
   const recordImport = (module, state, source, url, error = null) => {
     const index = window.__LEGO_IMPORT_RESULTS__.findIndex((row) => row.module === module);
@@ -400,7 +401,7 @@ try {
   const moduleLoads = [
     ["three", "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js", ["Scene", "WebGLRenderer"], () => import("three")],
     ["connectors.js", sourceRoot + "connectors.js", ["createConnectorSystem", "BEAM_THICKNESS"], () => importProjectModule("connectors.js")],
-    ["solver.js", sourceRoot + "solver.js", ["createSolver", "gearPitchRadius"], () => importProjectModule("solver.js")],
+    ["engine.js", sourceRoot + "engine.js", ["createEngine", "gearPitchRadius"], () => importProjectModule("engine.js")],
     ["build-language.js", sourceRoot + "build-language.js", ["createBuildLanguage"], () => importProjectModule("build-language.js")],
     ["history.js", sourceRoot + "history.js", ["createHistory"], () => importProjectModule("history.js")],
     ["release.js", sourceRoot + "release.js", ["APP_VERSION", "buildCommit", "initializeReleaseBadge"], () => importProjectModule("release.js")],
@@ -436,9 +437,9 @@ try {
 }
 if (dependencies) {
  try {
-  const [THREE, connectorModule, solverModule, buildLanguageModule, historyModule, releaseModule, orbitModule, ldrawModule] = dependencies;
+  const [THREE, connectorModule, engineModule, buildLanguageModule, historyModule, releaseModule, orbitModule, ldrawModule] = dependencies;
   const { BEAM_THICKNESS, createConnectorSystem } = connectorModule;
-  const { createSolver } = solverModule;
+  const { createEngine } = engineModule;
   const { createBuildLanguage } = buildLanguageModule;
   const { createHistory } = historyModule;
   const { APP_VERSION, buildCommit, initializeReleaseBadge } = releaseModule;
@@ -474,7 +475,7 @@ const parts=[
 ];
 const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connections=[];
 const connectors=createConnectorSystem({THREE,pitch,partMap,instances,connections});
-const solver=createSolver({THREE,partMap,pitch});
+const engine=createEngine({THREE,partMap,pitch});
 const buildLanguage=createBuildLanguage({partMap,connectors,pitch});
 let selected=null, placing=null, nextInstanceId=1, currentStep=0, sequencePreview=false, previewStepIndex=0, workPlane="XZ", assemblyName="Untitled build", dragState=null, holdState=null, snapMarker=null, lastPartTap=null, activeMotionId=null, activePartGroup="All";
 const motionTracks=[],poseChain=[];
@@ -1222,7 +1223,7 @@ function renderArmSliders(){
    if(activeMech?.mode!=="robot-arm")return;
    mechPlaying=false;
    activeMech.angles[i]=THREE.MathUtils.degToRad(Number(inp.value));
-   const fk=solver.solveJointTree({joints:activeMech.joints,angles:activeMech.angles});
+   const fk=engine.solveChain(activeMech.joints,activeMech.angles);
    updateMechBanner(null,null,fk?activeMech.joints.length+"J · ["+fk.endEffector.join(", ")+"]":"");
   };
   wrap.append(lbl,inp);box.append(wrap);
@@ -1258,7 +1259,7 @@ function addRobotArmJoint(){
  });
  activeMech.angles.push(0.4*(idx%2?1:-1));
  renderArmSliders();
- const fk=solver.solveJointTree({joints:activeMech.joints,angles:activeMech.angles});
+ const fk=engine.solveChain(activeMech.joints,activeMech.angles);
  updateMechBanner(null,null,fk?activeMech.joints.length+"J · ["+fk.endEffector.join(", ")+"]":"");
  msg("Added Joint J"+activeMech.joints.length+" ("+activeMech.joints.length+"-DOF FK arm)");
 }
@@ -1301,11 +1302,16 @@ document.querySelector("#mechMode")?.addEventListener("click",()=>{
  msg(physicsMode?"Physics ON · bracing & tooth-skip active":"Ideal mode · smooth kinematics");
 });
 document.querySelector("#mechHold")?.addEventListener("click",()=>{
- if(activeMech?.mode!=="planetary")return;
+ if(activeMech?.mode!=="planetary"||!activeMech.world)return;
  const order=["ring","carrier","sun"];
  activeMech.hold=order[(order.indexOf(activeMech.hold)+1)%order.length];
+ const {sun,ring,carrier,motorC}=activeMech.world;
+ engine.setFixed(ring,activeMech.hold==="ring",1,3);
+ engine.setFixed(carrier,activeMech.hold==="carrier",1,2);
+ engine.setFixed(sun,activeMech.hold==="sun",1,1);
+ motorC.a=activeMech.hold==="sun"?carrier:sun;
  updateMechBanner();
- msg("Planetary · holding "+activeMech.hold);
+ msg("Planetary · fixed "+activeMech.hold+" (invInertia = 0)");
 });
 document.querySelector("#armAddJoint")?.addEventListener("click",addRobotArmJoint);
 document.querySelector("#selectionMotor")?.addEventListener("click",()=>{
@@ -1367,16 +1373,50 @@ function loadPreset(name){
    pin.castShadow=true;carrier.add(pin);
   }
   mechRigGroup.add(carrier);scene.add(mechRigGroup);
+  // Build pure XPBD world: NO Willis equation code! Only roll + setFixed + motor!
+  const bSun=engine.createBody({id:"p-sun",obj:sun,teeth:12,kind:"gear",inertia:1,syncPos:false});
+  const bRing=engine.createBody({id:"p-ring",obj:ring,teeth:36,kind:"ring",inertia:3,fixed:true,syncPos:false});
+  const bCarrier=engine.createBody({id:"p-carrier",obj:carrier,kind:"carrier",inertia:2,syncPos:false});
+  const pBodies=planets.map((p,i)=>engine.createBody({id:"p-"+i,obj:p.obj,teeth:12,kind:"gear",inertia:1,syncPos:false}));
+  const constraints=[];
+  for(const pb of pBodies){
+   constraints.push(engine.roll(bSun,pb,{mode:"external",carrier:bCarrier}));
+   constraints.push(engine.roll(bRing,pb,{mode:"internal",carrier:bCarrier}));
+  }
+  const motorC=engine.motor(bSun,{omega:2.4});
+  constraints.push(motorC);
   activeMech={
    mode:"planetary",
    hold:"ring",
    omega:2.4,
-   system:{zS:12,zP:12,zR:36,rOrbit,sun,ring,carrier,planets,state:{thetaS:0,thetaC:0,thetaR:0,thetaP:0}},
-   label:"Planetary · Hold Ring 4.0:1",
+   rOrbit,
+   planets,
+   world:{bodies:[bSun,bRing,bCarrier,...pBodies],constraints,sun:bSun,ring:bRing,carrier:bCarrier,motorC,pBodies},
+   label:"Planetary · emergent Willis",
   };
   mechPlaying=true;mechTime=0;
   camera.position.set(0,155,115);controls.target.set(0,14,0);
-  msg("◎ Planetary 4:1 · exact Willis equation! Tap Hold to switch output.");
+  msg("◎ Planetary 4:1 · emergent XPBD constraints! Tap Hold to flip invInertia.");
+ }else if(name==="four-bar"){
+  assemblyName="4-Bar Closed Linkage";
+  makeInstance(partMap.get("32524.dat"),0,0,0,{step:0,y:0});
+  mechRigGroup=new THREE.Group();
+  const y=18,a=22,b=58,c=44,d=56,origin=[-28,0,0];
+  const mkBar=(len,color)=>{
+   const m=new THREE.Mesh(new THREE.BoxGeometry(len,8,10),new THREE.MeshStandardMaterial({color,roughness:.42,metalness:.12}));
+   m.castShadow=true;m.receiveShadow=true;mechRigGroup.add(m);return m;
+  };
+  const mkPin=(color=0x1f2937)=>{
+   const m=new THREE.Mesh(new THREE.CylinderGeometry(5,5,14,16),new THREE.MeshStandardMaterial({color,roughness:.35}));
+   m.castShadow=true;mechRigGroup.add(m);return m;
+  };
+  const crankBar=mkBar(a,0xe3a326),couplerBar=mkBar(b,0x1670d2),rockerBar=mkBar(c,0x06b6d4);
+  const pO2=mkPin(0xe3a326),pB=mkPin(),pC=mkPin(),pO4=mkPin(0x06b6d4);
+  scene.add(mechRigGroup);
+  activeMech={mode:"four-bar",omega:2.2,params:{a,b,c,d,origin,y},bars:{crankBar,couplerBar,rockerBar,pO2,pB,pC,pO4},label:"4-Bar Linkage"};
+  mechPlaying=true;mechTime=0;
+  camera.position.set(35,145,125);controls.target.set(0,14,0);
+  msg("⬡ 4-Bar Linkage · closed loop solved every frame!");
  }else if(name==="robot-arm"){
   assemblyName="N-Joint FK Robotic Arm";
   makeInstance(partMap.get("32524.dat"),0,0,0,{step:0,y:0});
@@ -1413,7 +1453,7 @@ function loadPreset(name){
   activeMech={mode:"robot-arm",joints,angles:[0,0.45,-0.65],label:"3-Joint FK Arm"};
   mechPlaying=true;mechTime=0;
   renderArmSliders();
-  solver.solveJointTree({joints,angles:activeMech.angles});
+  engine.solveChain(joints,activeMech.angles);
   camera.position.set(145,135,190);controls.target.set(0,68,0);
   msg("🦾 3-Joint FK Arm · tap ＋ Joint to extend to N joints!");
  }else if(name==="unbraced-challenge"){
@@ -1520,13 +1560,34 @@ function updateActiveMech(delta){
  const step=delta*mechSpeedMul;
  mechTime+=step;
  if(activeMech.mode==="planetary"){
-  const res=solver.solvePlanetary({
-   system:activeMech.system,
-   omega:activeMech.omega,
-   dt:step,
-   hold:activeMech.hold,
-  });
-  if(res)updateMechBanner(null,null,res.label+" · "+res.torqueMul.toFixed(2)+"× torque");
+  const {world,rOrbit,planets,hold}=activeMech;
+  world.motorC.omega=activeMech.omega;
+  engine.step(world,{dt:step,iterations:32,physicsMode:false});
+  const thC=world.carrier.theta;
+  for(let i=0;i<planets.length;i++){
+   const a=planets[i].baseAngle+thC;
+   planets[i].obj.position.x=Math.cos(a)*rOrbit;
+   planets[i].obj.position.z=-Math.sin(a)*rOrbit;
+   planets[i].obj.rotation.y=world.pBodies[i].theta+planets[i].phase;
+  }
+  const outLabel=hold==="ring"?"4.0:1 · 4× torque":hold==="carrier"?"-3.0:1 · reverse":"0.75:1 · overdrive";
+  updateMechBanner(null,null,"Hold "+hold[0].toUpperCase()+hold.slice(1)+" · "+outLabel);
+  return;
+ }
+ if(activeMech.mode==="four-bar"){
+  const fb=engine.solveFourBar({crankAngle:mechTime*activeMech.omega,...activeMech.params});
+  if(!fb)return;
+  const {crankBar,couplerBar,rockerBar,pO2,pB,pC,pO4}=activeMech.bars;
+  const placeBar=(mesh,p1,p2)=>{
+   mesh.position.set((p1[0]+p2[0])/2,p1[1],(p1[2]+p2[2])/2);
+   mesh.rotation.y=-Math.atan2(p2[2]-p1[2],p2[0]-p1[0]);
+  };
+  placeBar(crankBar,fb.o2,fb.b);
+  placeBar(couplerBar,fb.b,fb.c);
+  placeBar(rockerBar,fb.o4,fb.c);
+  pO2.position.set(...fb.o2);pB.position.set(...fb.b);pC.position.set(...fb.c);pO4.position.set(...fb.o4);
+  const errNm=Math.max(fb.couplerErr,fb.rockerErr).toExponential(0);
+  updateMechBanner(null,null,"4-Bar loop · err "+errNm+" mm");
   return;
  }
  if(activeMech.mode==="robot-arm"){
@@ -1536,7 +1597,7 @@ function updateActiveMech(delta){
     ? Math.sin(mechTime*0.55)*1.1
     : Math.sin(mechTime*(0.85+i*0.18)+i*0.9)*0.65;
   }
-  const fk=solver.solveJointTree({joints:activeMech.joints,angles:activeMech.angles});
+  const fk=engine.solveChain(activeMech.joints,activeMech.angles);
   const slInputs=document.querySelectorAll("#armSliders input[data-joint-index]");
   for(const inp of slInputs){
    const idx=Number(inp.dataset.jointIndex);
@@ -1548,14 +1609,8 @@ function updateActiveMech(delta){
  const omega=activeMech.oscillate
   ? Math.cos(mechTime*1.35)*1.8
   : activeMech.omega;
- const result=solver.solveStep({
-  instances,
-  motorId:activeMech.motorId,
-  motorOmega:omega,
-  dt:step,
-  physicsMode,
-  simTime:mechTime,
- });
+ const world=engine.autoBuildFromInstances(instances,activeMech.motorId,omega);
+ const result=engine.step(world,{dt:step,iterations:18,physicsMode,instances,simTime:mechTime});
  if(result?.telemetry)updateMechBanner(result.telemetry,result.warnings);
 }
 
