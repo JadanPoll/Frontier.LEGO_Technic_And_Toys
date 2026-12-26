@@ -160,6 +160,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
     engine: {
       ready: !!window.__LEGO_WORKBENCH_READY__,
       error: window.__LEGO_WORKBENCH_BOOT_ERROR__ || null,
+      imports: window.__LEGO_IMPORT_RESULTS__ || [],
     },
     resources: performance.getEntriesByType("resource").slice(-30).map((entry) => ({
       url: entry.name,
@@ -214,16 +215,49 @@ try {
   const sourceRoot = revision
     ? "https://cdn.jsdelivr.net/gh/JadanPoll/Frontier.LEGO_Technic_And_Toys@" + revision + "/"
     : "./";
-  dependencies = await Promise.all([
-    import("three"),
-    import(sourceRoot + "connectors.js"),
-    import(sourceRoot + "build-language.js"),
-    import(sourceRoot + "history.js"),
-    import(sourceRoot + "release.js"),
-    import("https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/controls/OrbitControls.js"),
-    import("https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/loaders/LDrawLoader.js"),
-    import("https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/materials/LDrawConditionalLineMaterial.js"),
-  ]);
+  const fallbackRoot = revision
+    ? "https://raw.githack.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/" + revision + "/"
+    : "./";
+  const moduleSources = {};
+  const importProjectModule = async (path) => {
+    try {
+      const module = await import(sourceRoot + path);
+      moduleSources[path] = "jsDelivr";
+      return module;
+    } catch (primaryError) {
+      if (!revision) throw new Error(path + " via jsDelivr: " + String(primaryError?.message || primaryError));
+      try {
+        const module = await import(fallbackRoot + path);
+        moduleSources[path] = "raw.githack fallback";
+        return module;
+      } catch (fallbackError) {
+        moduleSources[path] = "failed";
+        throw new Error(path + " failed via jsDelivr (" + String(primaryError?.message || primaryError) +
+          ") and raw.githack (" + String(fallbackError?.message || fallbackError) + ")");
+      }
+    }
+  };
+  const moduleNames = ["three", "connectors.js", "build-language.js", "history.js", "release.js", "OrbitControls.js", "LDrawLoader.js", "LDrawConditionalLineMaterial.js"];
+  const moduleLoads = [
+    () => import("three"),
+    () => importProjectModule("connectors.js"),
+    () => importProjectModule("build-language.js"),
+    () => importProjectModule("history.js"),
+    () => importProjectModule("release.js"),
+    () => import("https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/controls/OrbitControls.js"),
+    () => import("https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/loaders/LDrawLoader.js"),
+    () => import("https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/materials/LDrawConditionalLineMaterial.js"),
+  ];
+  const results = await Promise.allSettled(moduleLoads.map((load) => load()));
+  window.__LEGO_IMPORT_RESULTS__ = results.map((result, index) => ({
+    module: moduleNames[index],
+    state: result.status,
+    source: moduleSources[moduleNames[index]] || (result.status === "fulfilled" ? "jsDelivr npm" : "failed"),
+    error: result.status === "rejected" ? String(result.reason?.message || result.reason) : null,
+  }));
+  const failures = window.__LEGO_IMPORT_RESULTS__.filter((result) => result.state === "rejected");
+  if (failures.length) throw new Error(failures.map((result) => result.module + ": " + result.error).join(" · "));
+  dependencies = results.map((result) => result.value);
 } catch (error) {
   clearTimeout(startupTimer);
   window.__LEGO_WORKBENCH_BOOT_ERROR__ = String(error?.message || error);
@@ -556,7 +590,7 @@ function installLDraw(root,template){
 }
 
 function diagnosticsReport(){
- return {application:"Frontier LEGO Engineering Workbench",version:APP_VERSION,page:location.href,buildCommit:buildCommit(),library:{name:"gkjohnson/ldraw-parts-library",commit:LDRAW_SHA,state:window.ldrawState||"loading",error:window.ldrawError||null},model:{parts:instances.length,connections:connections.length,selected:selected?.userData.id||null,placing,currentStep,sequencePreview,previewStepIndex,workPlane,history:(()=>{const state=history.state();return {entries:state.length,cursor:state.cursor,canUndo:state.canUndo,canRedo:state.canRedo}})()},viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio},recentErrors};
+ return {application:"Frontier LEGO Engineering Workbench",version:APP_VERSION,page:location.href,buildCommit:buildCommit(),library:{name:"gkjohnson/ldraw-parts-library",commit:LDRAW_SHA,state:window.ldrawState||"loading",error:window.ldrawError||null},model:{parts:instances.length,connections:connections.length,selected:selected?.userData.id||null,placing,currentStep,sequencePreview,previewStepIndex,workPlane,history:(()=>{const state=history.state();return {entries:state.length,cursor:state.cursor,canUndo:state.canUndo,canRedo:state.canRedo}})()},viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio},imports:window.__LEGO_IMPORT_RESULTS__||[],recentErrors};
 }
 function initializeDiagnostics(){
  const d=document.querySelector("#diagDialog"),ta=document.querySelector("#diagText"),status=document.querySelector("#diagStatus");
