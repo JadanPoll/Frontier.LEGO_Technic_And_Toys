@@ -6,7 +6,8 @@
 <title>LEGO Engineering · Workbench</title>
 <style>
 :root{color-scheme:light;--ink:#1e2a36;--muted:#627181;--line:#d7dfe6;--paper:#f4f7f9;--panel:#fff;--blue:#1267d6;--blue-pale:#e9f2ff;--orange:#ffb23f;--green:#137e62}
-*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.4 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.4 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+input,textarea,pre,.diag-text{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
 header{height:58px;display:flex;align-items:center;gap:14px;padding:0 18px;background:#fff;border-bottom:1px solid var(--line)}
 .logo{width:28px;height:28px;border-radius:8px;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:800}
 .title{font-size:15px;font-weight:750}.tag{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:3px 7px;border-radius:99px}.release-badge{display:inline-flex;align-items:center;min-height:30px;padding:5px 10px;border-radius:999px;background:#17243a;color:#fff;border-color:#17243a;font-size:12px;font-weight:750;letter-spacing:.01em;text-decoration:none;white-space:nowrap}.release-badge[data-state="current"]{background:#1267d6;border-color:#1267d6}.release-badge[data-state="offline"]{background:#566474;border-color:#566474}
@@ -15,6 +16,17 @@ main{display:grid;grid-template-columns:250px minmax(320px,1fr) 250px;height:cal
 aside{background:var(--panel);overflow:auto}.left{border-right:1px solid var(--line);padding:16px 13px}.right{border-left:1px solid var(--line);padding:16px}
 h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;margin:2px 0 12px}
 .part-filters{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 9px}.part-filters button{padding:5px 7px;font-size:10px;color:var(--muted)}.part-filters button.active{background:var(--blue-pale);border-color:#7eafe9;color:#084fa9}
+.explode-pill{display:flex;align-items:center;gap:6px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:11px;color:var(--muted);white-space:nowrap}
+.explode-pill input[type=range]{width:66px;accent-color:var(--blue)}
+.collision-pill{margin:8px 0;padding:6px 9px;border-radius:8px;font-size:11px;font-weight:650;border:1px solid #d4e8dc;background:#edf8f2;color:#12684b}
+.collision-pill.warn{border-color:#f1b8b5;background:#fff1f0;color:#b42318}
+.bom-list{display:grid;gap:4px;margin-top:6px;font-size:11px}
+.bom-row{display:flex;justify-content:space-between;gap:6px;padding:4px 7px;border-radius:6px;background:#f4f7f9;color:var(--ink)}
+.bom-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bom-row b{color:var(--blue);font-variant-numeric:tabular-nums}
+.preset-btn{width:100%;text-align:left;font-size:11px;padding:6px 9px;white-space:nowrap}
+.mech-banner{position:absolute;bottom:12px;right:12px;z-index:3;display:flex;align-items:center;gap:8px;padding:6px 10px;background:#fffffff0;border:1px solid #cbd8e3;border-radius:10px;box-shadow:0 6px 20px #192d411c;font-size:11px;color:var(--ink)}
+.mech-banner button{padding:5px 9px;font-size:11px}
+.mech-banner[hidden]{display:none!important}
 .catalog{display:grid;gap:8px}
 .part{display:grid;grid-template-columns:54px 1fr;gap:10px;align-items:center;text-align:left;padding:8px;border:1px solid var(--line);border-radius:10px}
 .part.selected{border:2px solid var(--blue);background:var(--blue-pale);padding:7px}
@@ -43,7 +55,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 @media(max-width:560px){.part-filters{gap:4px}.part-filters button{font-size:9px;padding:5px}.build-menu summary{display:grid}.build-menu:not([open])>.tool-popover{display:none}.build-menu[open]>.tool-popover{position:fixed;left:6px;right:auto;bottom:94px;top:auto;display:grid;grid-template-columns:repeat(2,max-content);max-width:calc(100vw - 12px)}.build-menu .step-label{display:inline}.selection-hud{top:8px;right:8px;left:auto}.selection-name{max-width:128px}.selection-actions{gap:4px}.selection-hud button,.selection-hud details>summary{font-size:10px;padding:6px}.overlap-picker{max-height:45%}header{height:52px;padding:0 10px}.tag:not(.release-badge){display:none}.release-badge{font-size:11px;min-height:28px;padding:4px 7px}.topbutton{font-size:11px;padding:7px}.title{font-size:13px}main{height:calc(100dvh - 52px);grid-template-columns:132px minmax(0,1fr)}.left{padding:12px 7px}.part{grid-template-columns:1fr;text-align:center;gap:4px;padding:6px}.part.selected{padding:5px}.part svg{margin:auto}.part strong{font-size:10px}.part small{font-size:9px}.toolbar{top:auto;bottom:44px;max-width:calc(100% - 12px);overflow-x:auto;overflow-y:visible;left:6px;right:6px;transform:none;justify-content:flex-start;flex-wrap:nowrap}.tool-popover{position:fixed;right:10px;bottom:94px;top:auto}.status{top:8px;left:8px;max-width:min(250px,calc(100% - 16px))}.library-status{font-size:9px;padding:6px}.toolbar button,.toolbar select{font-size:10px;padding:7px}.toolbar select{min-height:34px;border:1px solid var(--line);border-radius:7px;background:#fff}.step-label{white-space:nowrap;font-size:10px;color:var(--muted)}.status{top:8px;left:8px;max-width:155px;font-size:10px}.canvasnote{bottom:8px;left:7px;font-size:9px}.hint{font-size:10px}}
 
 .file-actions{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}.file-actions .topbutton{border:0;border-radius:0}.file-actions .topbutton+ .topbutton{border-left:1px solid var(--line)}.diagnostic-icon{width:38px;min-width:38px;padding:6px;font-size:17px}
-.compact-pair,.stepper{display:flex;align-items:center;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}.compact-pair button,.stepper button{min-width:36px;border:0;border-radius:0;padding:7px 9px}.compact-pair button+button,.stepper>*+*{border-left:1px solid var(--line)}.stepper .step-label{min-width:26px;text-align:center;padding:0 5px}.stepper button{font-size:16px}
+.compact-pair,.stepper{display:flex;align-items:center;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}.compact-pair button,.stepper button{min-width:36px;border:0;border-radius:0;padding:7px 9px}.compact-pair button+button,.stepper>*+*{border-left:1px solid var(--line)}.stepper .step-label{min-width:46px;text-align:center;padding:0 7px;white-space:nowrap;font-size:11px;font-variant-numeric:tabular-nums}.stepper button{font-size:16px}
 .direction-pad{display:grid;grid-template-columns:repeat(3,40px);grid-template-rows:repeat(3,40px);gap:2px;flex:none}.direction-pad button{width:40px;height:40px;padding:0;font-size:18px;border-radius:8px;touch-action:manipulation}.pad-up{grid-column:2;grid-row:1}.pad-left{grid-column:1;grid-row:2}.pad-mark{grid-column:2;grid-row:2;display:grid;place-items:center;color:#9aa8b5;font-size:16px}.pad-right{grid-column:3;grid-row:2}.pad-down{grid-column:2;grid-row:3}.selection-body{display:flex;align-items:center;gap:8px}.selection-tools{display:grid;grid-template-columns:auto auto;align-items:center;gap:5px}.selection-tools>button{white-space:nowrap}.rotate-control{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}.rotate-control button{min-width:31px;height:34px;padding:0 7px;border:0;border-radius:0}.rotate-control button+button{border-left:1px solid var(--line)}.rotate-control button.active{background:var(--blue-pale);color:#084fa9}.selection-more{min-width:100px}.selection-hud{max-width:min(330px,calc(100% - 24px))}.selection-hud details>summary{min-width:36px;text-align:center;font-weight:700;letter-spacing:1px}
 .motion-settings{position:relative}.motion-settings>summary{list-style:none;width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--line);border-radius:7px;background:#fff;cursor:pointer;font-size:16px}.motion-settings>summary::-webkit-details-marker{display:none}.motion-options{position:absolute;right:0;top:calc(100% + 6px);display:grid;gap:6px;padding:8px;background:#fff;border:1px solid var(--line);border-radius:9px;box-shadow:0 7px 20px #192d4124;z-index:5}.motion-options label{justify-content:space-between}.motion-options select{min-height:30px}.pose-control{flex:1;min-width:60px}.motion-hud input[type=range]{width:100%;min-width:60px}.motion-foot{font-size:10px}.part-filters select{width:100%;height:34px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:inherit}.part{grid-template-columns:38px minmax(0,1fr);min-height:44px;padding:5px 7px;gap:7px}.part.selected{padding:4px 6px}.part svg{width:36px;height:30px}.part strong{font-size:11px;line-height:1.2}.detail-text{margin-top:4px;color:var(--muted);font-size:11px}.visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 @media(max-width:560px){.selection-body{gap:5px}.direction-pad{grid-template-columns:repeat(3,36px);grid-template-rows:repeat(3,36px)}.direction-pad button{width:36px;height:36px}.selection-tools{gap:4px}.rotate-control button{min-width:27px;height:32px;padding:0 5px}.selection-hud{max-width:min(290px,calc(100% - 16px))}.part{grid-template-columns:1fr;text-align:center;gap:3px;padding:5px 3px;min-height:48px}.part.selected{padding:4px 2px}.part svg{margin:auto}.part strong{font-size:10px}.part small{display:none}.motion-hud{width:min(290px,calc(100% - 16px))}.file-actions .topbutton{padding:7px 8px}.stepper .step-label{display:inline}}
@@ -134,7 +146,14 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
     <div class="toolbar">
       <button id="selectTool" class="active" title="Select or place">⌖</button>
       <span class="compact-pair" aria-label="Build history"><button id="undo" disabled title="Undo">↶</button><button id="redo" disabled title="Redo">↷</button></span>
-      <span class="stepper" aria-label="Build steps"><button id="stepPrev" title="Previous step">‹</button><span id="stepLabel" class="step-label">1</span><button id="stepNext" title="Next step">›</button><button id="stepPreview" title="Preview build sequence">▤</button></span>
+      <span class="stepper" aria-label="Build steps"><button id="stepPrev" title="Previous step">‹</button><span id="stepLabel" class="step-label">Step 1</span><button id="stepNext" title="Next step">›</button><button id="stepPreview" title="Preview build sequence">Preview</button></span>
+      <label class="explode-pill" title="Explode / blow-up diagram view"><span>Explode</span><input id="explodeSlider" type="range" min="0" max="100" value="0" aria-label="Explode view"><b id="explodeVal">0%</b></label>
+      <details id="presetsMenu" class="tool-menu"><summary>Presets</summary><div class="tool-popover" style="grid-template-columns:1fr;min-width:195px">
+        <button class="preset-btn" data-preset="rack-pinion">⚙ Rack &amp; Pinion (Live)</button>
+        <button class="preset-btn" data-preset="gear-train">⚙ 3:1 Gear Train (Live)</button>
+        <button class="preset-btn" data-preset="hinge-arm">⟐ Twin-Beam Hinge (Live)</button>
+        <button class="preset-btn" data-preset="starter">• Starter: Pinned Beam</button>
+      </div></details>
       <details id="moreTools" class="tool-menu"><summary>Tools</summary><div class="tool-popover">
         <label>Plane <select id="workPlane" aria-label="Work plane"><option value="XZ">XZ plane</option><option value="XY">XY plane</option><option value="YZ">YZ plane</option></select></label>
         <button id="focusSelection">Focus</button><button id="home">Reset view</button><button id="clear">Clear build</button>
@@ -150,12 +169,14 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
       <div class="selection-head"><span id="selectionName" class="selection-name"></span><button id="selectionClose" title="Deselect" aria-label="Deselect">×</button></div>
       <div class="selection-body"><div class="direction-pad" aria-label="Move selected part, snapped to grid"><button class="pad-up" data-move="0,1" title="Move up">↑</button><button class="pad-left" data-move="-1,0" title="Move left">←</button><span class="pad-mark" aria-hidden="true">✥</span><button class="pad-right" data-move="1,0" title="Move right">→</button><button class="pad-down" data-move="0,-1" title="Move down">↓</button></div><div class="selection-tools"><div class="rotate-control" aria-label="Rotate selected part"><button data-rotate-axis="x" title="Rotate around X">X</button><button data-rotate-axis="y" class="active" title="Rotate around Y">Y</button><button data-rotate-axis="z" title="Rotate around Z">Z</button><button id="selectionRotate" title="Rotate 90 degrees">↻</button></div><button id="selectionAnimate" class="primary" title="Preview pivot motion">▶ Animate</button><details><summary>•••</summary><div class="selection-more"><button id="duplicate">Duplicate</button><button id="delete">Delete</button></div></details></div></div><select id="rotateAxis" class="visually-hidden" tabindex="-1" aria-hidden="true"><option value="y">Y</option><option value="x">X</option><option value="z">Z</option></select><div id="selectionMeta" class="selection-meta"></div>
     </div>
+    <div id="mechBanner" class="mech-banner" hidden><button id="mechToggle" class="primary">❚❚ Pause</button><span id="mechReadout">Mechanism live</span></div>
     <div id="overlapPicker" class="overlap-picker" hidden></div>
-    <div class="canvasnote">↕ Move snaps to grid · empty canvas orbits · hold to choose overlaps</div>
+    <div class="canvasnote">↕ Drag snaps to grid · empty canvas orbits · hold to choose overlaps</div>
   </section>
   <aside class="right">
-    <h2>Selection</h2><div id="inspector" class="inspect-empty">Select a part in the workbench to inspect it.</div>
-    <div class="note"><strong>First slice</strong><br>This is an original browser workbench prototype. Its schematic shapes are not an official LDraw part library and do not yet validate every physical connector.</div>
+    <h2>Selection</h2><div id="collisionBanner" class="collision-pill">✓ No overlaps detected</div><div id="inspector" class="inspect-empty">Select a part in the workbench to inspect it.</div>
+    <div class="note" id="bomSection"><strong>Parts List (BOM)</strong><div id="bomList" class="bom-list"></div></div>
+    <div class="note" id="workbenchNote"><strong>LDraw Workbench</strong><br>Loads real LDraw geometry from a pinned snapshot when online, with schematic fallbacks offline.</div>
   </aside>
 </main>
 <dialog id="diagDialog" class="diag-dialog" aria-labelledby="diagTitle">
@@ -361,15 +382,25 @@ let selected=null, placing=null, nextInstanceId=1, currentStep=0, sequencePrevie
 const motionTracks=[],poseChain=[];
 let poseChainPlaying=false,poseChainElapsed=0,poseChainSpeed=1;
 const scene=new THREE.Scene();scene.background=new THREE.Color("#f4f7f9");
-const camera=new THREE.PerspectiveCamera(42,1,.1,2000);camera.position.set(145,145,185);camera.up.set(0,1,0);
+const camera=new THREE.PerspectiveCamera(42,1,2,1200);camera.position.set(145,145,185);camera.up.set(0,1,0);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;document.querySelector("#viewport").appendChild(renderer.domElement);
+renderer.domElement.addEventListener("selectstart",e=>e.preventDefault());
+renderer.domElement.addEventListener("contextmenu",e=>e.preventDefault());
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,12,0);controls.enableDamping=true;controls.dampingFactor=.09;controls.maxPolarAngle=Math.PI*.49;controls.minDistance=70;controls.maxDistance=500;
 scene.add(new THREE.HemisphereLight(0xffffff,0xb9c4cf,2.1));
-const sun=new THREE.DirectionalLight(0xffffff,2.1);sun.position.set(-70,130,70);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
-const grid=new THREE.GridHelper(440,20,0xb5c2ce,0xdde4e9);grid.position.y=-.15;scene.add(grid);
-const floor=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),new THREE.MeshBasicMaterial({color:0xf4f7f9,transparent:true,opacity:.02}));floor.rotation.x=-Math.PI/2;floor.position.y=-.4;floor.name="floor";scene.add(floor);
+const sun=new THREE.DirectionalLight(0xffffff,2.1);sun.position.set(-70,130,70);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-220;sun.shadow.camera.right=220;sun.shadow.camera.top=220;sun.shadow.camera.bottom=-220;sun.shadow.camera.near=10;sun.shadow.camera.far=520;sun.shadow.bias=-0.0005;scene.add(sun);
+const grid=new THREE.GridHelper(440,20,0xb5c2ce,0xdde4e9);grid.position.y=-.35;grid.material.depthWrite=false;grid.material.transparent=true;grid.material.opacity=.62;scene.add(grid);
+const shadowFloor=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),new THREE.ShadowMaterial({opacity:.14}));shadowFloor.rotation.x=-Math.PI/2;shadowFloor.position.y=-.38;shadowFloor.receiveShadow=true;scene.add(shadowFloor);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),new THREE.MeshBasicMaterial({color:0xf4f7f9,transparent:true,opacity:0,depthWrite:false}));floor.rotation.x=-Math.PI/2;floor.position.y=-.45;floor.name="floor";scene.add(floor);
 const axes=new THREE.AxesHelper(45);axes.position.set(-88,.1,-88);scene.add(axes);
+// Depth plumb line & ground target ring (shows height above work plane on iPad)
+const plumbGroup=new THREE.Group();plumbGroup.visible=false;plumbGroup.renderOrder=15;
+const plumbLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(0,1,0)]),new THREE.LineBasicMaterial({color:0x1267d6,transparent:true,opacity:.65,depthWrite:false}));
+const plumbRing=new THREE.Mesh(new THREE.RingGeometry(4.2,5.6,24),new THREE.MeshBasicMaterial({color:0x1267d6,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false}));
+plumbRing.rotation.x=-Math.PI/2;plumbGroup.add(plumbLine,plumbRing);scene.add(plumbGroup);
+// Explode guide lines (dashed connectors shown during blow-up diagram view)
+const explodeGuides=new THREE.Group();explodeGuides.renderOrder=14;scene.add(explodeGuides);
 const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
 snapMarker=new THREE.Mesh(new THREE.TorusGeometry(5.7,1.15,8,28),new THREE.MeshBasicMaterial({color:0x27a96b,transparent:true,opacity:.92}));snapMarker.rotation.x=Math.PI/2;snapMarker.visible=false;snapMarker.userData.preview=true;scene.add(snapMarker);
 const motionGhost=new THREE.Group();motionGhost.visible=false;motionGhost.renderOrder=20;
@@ -465,7 +496,7 @@ function refreshStepControls(){
   prev.disabled=previewStepIndex<=0;next.disabled=previewStepIndex>=steps.length-1;preview.textContent="Edit";preview.classList.add("active");
  }else{
   const count=instances.filter(o=>o.userData.step===currentStep).length;
-  label.textContent="Step "+(currentStep+1)+" · "+count;
+  label.textContent="Step "+(currentStep+1)+" ("+count+")";
   prev.disabled=currentStep===0;next.disabled=false;preview.textContent="Preview";preview.classList.remove("active");applySequenceVisibility();
  }
 }
@@ -522,6 +553,9 @@ function renderInspector(){
   return isFrom?"Friction pin shaft → "+(otherDef?.name||"part")+" "+c.to.port:(otherDef?.name||"part")+" shaft → "+c.to.port;
  }).join("<br>"):"None";
  inspector.innerHTML='<div class="field"><label>PART</label><strong>'+def.name+'</strong><div class="detail-text">'+def.desc+'</div></div><div class="field"><label>POSITION · GRID UNITS</label><div>'+Math.round(selected.position.x/pitch)+', '+Math.round(selected.position.y/pitch)+', '+Math.round(selected.position.z/pitch)+'</div></div><div class="field"><label>ROTATION · XYZ</label><div>'+[selected.userData.rotX,selected.userData.rot,selected.userData.rotZ].map(a=>Math.round(THREE.MathUtils.radToDeg(a))+"°").join(" · ")+'</div></div><div class="field"><label>CONNECTIONS</label><div>'+linkedHtml+'</div></div><div class="stats"><span>Parts in model</span><b>'+instances.length+'</b><span>Connections</span><b>'+connections.length+'</b><span>Model format</span><b>LBL 0.1</b></div>';
+ if(typeof updateBom==="function")updateBom();
+ if(typeof detectCollisions==="function")detectCollisions();
+ if(typeof updatePlumbGuide==="function")updatePlumbGuide();
 }
 function partIcon(p){
  const color="#"+p.color.toString(16).padStart(6,"0");
@@ -795,7 +829,7 @@ function showOverlapPicker(roots,x,y){
  msg("Overlapping parts · choose one.");
 }
 document.querySelector("#home").onclick=()=>{camera.position.set(145,145,185);controls.target.set(0,12,0);controls.update()};
-document.querySelector("#clear").onclick=()=>{for(const o of [...instances])scene.remove(o);instances.length=0;connections.length=0;motionTracks.length=0;poseChain.length=0;poseChainPlaying=false;poseChainElapsed=0;poseChainSpeed=1;activeMotionId=null;renderMotionHud();currentStep=0;sequencePreview=false;select(null);updateCatalog();refreshStepControls();recordHistory("Clear build");msg("Build cleared.");};
+document.querySelector("#clear").onclick=()=>{setExplode(0);stopActiveMech();for(const o of [...instances])scene.remove(o);instances.length=0;connections.length=0;motionTracks.length=0;poseChain.length=0;poseChainPlaying=false;poseChainElapsed=0;poseChainSpeed=1;activeMotionId=null;renderMotionHud();currentStep=0;sequencePreview=false;select(null);updateCatalog();refreshStepControls();recordHistory("Clear build");msg("Build cleared.");};
 window.addEventListener("keydown",e=>{
  if(e.target.matches("input"))return;
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="z"){e.preventDefault();e.shiftKey?redoBuild():undoBuild();return}
@@ -806,6 +840,7 @@ window.addEventListener("keydown",e=>{
  if(selected&&moves[e.key]){e.preventDefault();const [x,z]=moves[e.key];moveSelected(x,z)}
 });
 document.querySelector("#save").onclick=()=>{
+ setExplode(0);
  const motionData=serializedMotions();for(const motion of motionTracks){motion.playing=false;applyMotionAngle(motion,0)}const data=buildLanguage.createDocument({assemblyName,instances,connections});data.motions=motionData;data.poseChain=serializedPoseChain();for(const motion of motionTracks)applyMotionAngle(motion,motion.currentAngle);renderMotionHud();
  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="lego-build.lbl.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);msg("Saved LEGO Build Language 0.1 · "+motionTracks.length+" motion track"+(motionTracks.length===1?"":"s")+".");
 };
@@ -831,7 +866,7 @@ function seedPlayground(){
 function resize(){const r=document.querySelector("#viewport").getBoundingClientRect();camera.aspect=r.width/r.height;camera.updateProjectionMatrix();renderer.setSize(r.width,r.height,false)}
 new ResizeObserver(resize).observe(document.querySelector("#viewport"));resize();setWorkPlane("XZ");updateCatalog();select(null);seedPlayground();
 initializeLDraw();initializeReleaseBadge(document.querySelector("#version"));initializeDiagnostics();window.__LEGO_WORKBENCH_READY__=true;
-if(matchMedia("(max-width:560px)").matches)document.querySelector("#buildTools").open=false;
+if(matchMedia("(max-width:560px)").matches){const bt=document.querySelector("#buildTools");if(bt)bt.open=false;}
 
 async function initializeLDraw(){
  const loader=new LDrawLoader();loader.setPartsLibraryPath(LDRAW_ROOT);
@@ -840,6 +875,8 @@ async function initializeLDraw(){
   await loader.preloadMaterials(LDRAW_ROOT+"colors/ldcfgalt.ldr");
   window.ldrawLoader=loader;window.ldrawState="ready";
   libraryStatus.textContent="LDraw: ready · pinned "+LDRAW_SHA.slice(0,8)+" · "+parts.length+" parts";
+  const note=document.querySelector("#workbenchNote");
+  if(note)note.innerHTML="<strong>LDraw Active · "+LDRAW_SHA.slice(0,7)+"</strong><br>Rendering real LDraw Technic geometry with schematic fallback offline.";
   for(const root of [...instances])attachLDrawPart(root,partMap.get(root.userData.partId));
  }catch(err){window.ldrawState="fallback";window.ldrawError=String(err);libraryStatus.textContent="LDraw unavailable · schematic parts active";recentErrors.push({type:"ldraw",message:String(err),at:new Date().toISOString()});}
 }
@@ -869,8 +906,200 @@ function initializeDiagnostics(){
  document.querySelector("#diagCopy").onclick=async()=>{refresh();try{await navigator.clipboard.writeText(ta.value);status.textContent="Report copied.";msg("Diagnostics copied.");}catch{ta.focus();ta.select();document.execCommand("copy");status.textContent="Report selected for copying.";msg("Diagnostics selected for copying.");}};
 }
 
+/* === MEGACOOK: BOM, Collisions, Plumb Guide, Explode View & Live Mechanism Presets === */
+let explodeAmount=0,explodeBase=null,activeMech=null,mechPlaying=false,mechTime=0;
+const collidingIds=new Set();
+
+function updateBom(){
+ const host=document.querySelector("#bomList");if(!host)return;
+ const counts=new Map();
+ for(const obj of instances){
+  const id=obj.userData.partId;counts.set(id,(counts.get(id)||0)+1);
+ }
+ if(!counts.size){host.innerHTML='<span style="color:var(--muted)">No parts yet</span>';return}
+ host.innerHTML=[...counts.entries()].sort((a,b)=>b[1]-a[1]).map(([id,qty])=>{
+  const def=partMap.get(id);
+  return '<div class="bom-row"><span title="'+id+'">'+(def?.name||id)+'</span><b>×'+qty+'</b></div>';
+ }).join("");
+}
+
+function detectCollisions(){
+ const banner=document.querySelector("#collisionBanner");
+ collidingIds.clear();
+ if(explodeAmount>0.01){if(banner){banner.className="collision-pill";banner.textContent="Explode view · "+Math.round(explodeAmount*100)+"%";}return}
+ const connectedPairs=new Set(connections.map(c=>[c.from.partId,c.to.partId].sort().join("|")));
+ const boxes=instances.map(obj=>{
+  const def=partMap.get(obj.userData.partId);
+  if(!def||def.kind==="pin"||def.kind==="axle"||def.kind==="bush")return null;
+  const b=new THREE.Box3().setFromObject(obj);
+  if(b.isEmpty())return null;
+  b.expandByScalar(-2.4); // allow flush face mates without false alarms
+  return {id:obj.userData.id,obj,box:b};
+ }).filter(Boolean);
+ let overlaps=0;
+ for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){
+  const a=boxes[i],b=boxes[j];
+  if(connectedPairs.has([a.id,b.id].sort().join("|")))continue;
+  if(a.box.intersectsBox(b.box)){overlaps++;collidingIds.add(a.id);collidingIds.add(b.id);}
+ }
+ for(const obj of instances){
+  const hit=collidingIds.has(obj.userData.id),sel=obj===selected;
+  obj.traverse(o=>{
+   if(o.isMesh&&o.material?.emissive){
+    o.material.emissive.setHex(hit?0xd92d20:sel?0x18304a:0x000000);
+    o.material.emissiveIntensity=hit?.36:sel?.22:0;
+   }
+  });
+ }
+ if(banner){
+  banner.className="collision-pill"+(overlaps?" warn":"");
+  banner.textContent=overlaps?"⚠ "+overlaps+" overlap"+(overlaps===1?"":"s")+" detected":"✓ No overlaps detected";
+ }
+}
+
+function updatePlumbGuide(){
+ if(!selected||Math.abs(selected.position.y)<2){plumbGroup.visible=false;return}
+ const p=selected.position;
+ plumbLine.geometry.dispose();
+ plumbLine.geometry=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(p.x,-.30,p.z),new THREE.Vector3(p.x,p.y,p.z)]);
+ plumbRing.position.set(p.x,-.28,p.z);
+ plumbGroup.visible=true;
+}
+
+function clearExplodeGuides(){
+ while(explodeGuides.children.length){
+  const child=explodeGuides.children.pop();
+  child.geometry?.dispose?.();child.material?.dispose?.();
+ }
+}
+
+function setExplode(pct){
+ const t=Math.max(0,Math.min(1,pct/100));
+ const valEl=document.querySelector("#explodeVal"),slider=document.querySelector("#explodeSlider");
+ if(valEl)valEl.textContent=Math.round(t*100)+"%";
+ if(slider&&Number(slider.value)!==Math.round(t*100))slider.value=String(Math.round(t*100));
+ if(t>0&&explodeAmount===0){
+  explodeBase=instances.map(obj=>({id:obj.userData.id,pos:obj.position.clone()}));
+ }
+ explodeAmount=t;
+ clearExplodeGuides();
+ if(!explodeBase||!instances.length){if(t===0)explodeBase=null;return}
+ const center=new THREE.Vector3();
+ for(const item of explodeBase)center.add(item.pos);
+ center.divideScalar(explodeBase.length);
+ const baseById=new Map(explodeBase.map(item=>[item.id,item.pos]));
+ for(const obj of instances){
+  const base=baseById.get(obj.userData.id);if(!base)continue;
+  const def=partMap.get(obj.userData.partId);
+  const dir=base.clone().sub(center);
+  const yLift=def?.kind==="pin"?34:def?.kind==="axle"?28:def?.kind==="bush"?22:14;
+  if(dir.lengthSq()<1)dir.set(0,1,0);else dir.normalize();
+  obj.position.copy(base).addScaledVector(dir,t*46);
+  obj.position.y+=t*yLift;
+ }
+ if(t>0.02){
+  for(const link of connections){
+   const a=instances.find(o=>o.userData.id===link.from.partId);
+   const b=instances.find(o=>o.userData.id===link.to.partId);
+   if(!a||!b)continue;
+   const g=new THREE.BufferGeometry().setFromPoints([a.position.clone(),b.position.clone()]);
+   const m=new THREE.LineDashedMaterial({color:0x1267d6,dashSize:4,gapSize:3,transparent:true,opacity:.65});
+   const l=new THREE.Line(g,m);l.computeLineDistances();explodeGuides.add(l);
+  }
+ }
+ if(t===0){
+  for(const obj of instances){const base=baseById.get(obj.userData.id);if(base)obj.position.copy(base);}
+  explodeBase=null;
+  detectCollisions();
+ }
+ updatePlumbGuide();
+}
+
+document.querySelector("#explodeSlider")?.addEventListener("input",e=>setExplode(Number(e.target.value)));
+
+function stopActiveMech(){
+ activeMech=null;mechPlaying=false;mechTime=0;
+ const banner=document.querySelector("#mechBanner");if(banner)banner.hidden=true;
+}
+function updateMechBanner(){
+ const banner=document.querySelector("#mechBanner"),toggle=document.querySelector("#mechToggle"),readout=document.querySelector("#mechReadout");
+ if(!banner||!activeMech){if(banner)banner.hidden=true;return}
+ banner.hidden=false;
+ toggle.textContent=mechPlaying?"❚❚ Pause":"▶ Play";
+ if(activeMech.type==="rack-pinion")readout.textContent="Rack & Pinion · 20T → ±"+Math.round(activeMech.travel)+" mm";
+ else if(activeMech.type==="gear-train")readout.textContent="3:1 Gear Train · 12T → 36T (3× torque)";
+}
+document.querySelector("#mechToggle")?.addEventListener("click",()=>{
+ if(!activeMech)return;mechPlaying=!mechPlaying;updateMechBanner();
+});
+
+function loadPreset(name){
+ setExplode(0);stopActiveMech();
+ for(const o of [...instances])scene.remove(o);
+ instances.length=0;connections.length=0;motionTracks.length=0;poseChain.length=0;
+ poseChainPlaying=false;poseChainElapsed=0;activeMotionId=null;currentStep=0;sequencePreview=false;
+ document.querySelector("#presetsMenu").open=false;
+
+ if(name==="rack-pinion"){
+  assemblyName="Rack & Pinion Drive";
+  const beam=makeInstance(partMap.get("32524.dat"),0,0,0,{step:0,y:0});
+  const pin=makeInstance(partMap.get("3705.dat"),0,0,0,{step:0,y:0});
+  const gear=makeInstance(partMap.get("32269.dat"),0,0,0,{step:1,y:22});
+  const rack=makeInstance(partMap.get("32132.dat"),0,34,0,{step:1,y:22});
+  activeMech={type:"rack-pinion",gear,rack,baseRackX:0,travel:42};
+  mechPlaying=true;mechTime=0;
+  camera.position.set(110,145,175);controls.target.set(0,14,10);
+  msg("Preset loaded · live Rack & Pinion drive!");
+ }else if(name==="gear-train"){
+  assemblyName="3:1 Spur Gear Train";
+  makeInstance(partMap.get("32524.dat"),0,0,0,{step:0,y:0});
+  const g1=makeInstance(partMap.get("32270.dat"),-28,0,0,{step:1,y:20});
+  const g2=makeInstance(partMap.get("32498.dat"),24,0,0,{step:1,y:20});
+  activeMech={type:"gear-train",g1,g2};
+  mechPlaying=true;mechTime=0;
+  camera.position.set(115,135,170);controls.target.set(0,15,0);
+  msg("Preset loaded · live 3:1 Gear Train (12T → 36T)!");
+ }else if(name==="hinge-arm"){
+  assemblyName="Twin-Beam Hinge Arm";
+  const b1=makeInstance(partMap.get("32316.dat"),0,0,0,{step:0,y:0});
+  const pin=makeInstance(partMap.get("2780.dat"),0,0,0,{step:1,y:0,connection:{targetPartId:b1.userData.id,targetPort:"hole:3"}});
+  const b2=makeInstance(partMap.get("32316.dat"),0,0,0,{step:1,y:BEAM_THICKNESS});
+  connections.push({id:"connection-hinge-arm",type:"pin-through-hole",from:{partId:pin.userData.id,port:"shaft",offset:.5*BEAM_THICKNESS/pitch},to:{partId:b2.userData.id,port:"hole:3"},mobility:"fixed"});
+  select(b2);toggleMotionFor(b2,b2.position.clone());
+  camera.position.set(125,140,170);controls.target.set(0,14,0);
+  msg("Preset loaded · live Twin-Beam Hinge!");
+ }else{
+  assemblyName="Untitled build";
+  makeInstance(partMap.get("32316.dat"),0,0,0,{step:0});
+  makeInstance(partMap.get("2780.dat"),0,pitch,0,{step:1});
+  msg("Starter Pinned Beam loaded.");
+ }
+ currentStep=instances.reduce((max,o)=>Math.max(max,o.userData.step),0);
+ updateCatalog();renderMotionHud();refreshStepControls();updateBom();detectCollisions();updateMechBanner();
+ recordHistory("Preset: "+assemblyName);
+}
+
+document.querySelectorAll("[data-preset]").forEach(btn=>btn.onclick=()=>loadPreset(btn.dataset.preset));
+
+function updateActiveMech(delta){
+ if(!activeMech||!mechPlaying||explodeAmount>0.01)return;
+ mechTime+=delta;
+ if(activeMech.type==="rack-pinion"){
+  const s=Math.sin(mechTime*1.35);
+  const angle=s*1.6;
+  activeMech.gear.rotation.y=angle;
+  activeMech.rack.position.x=activeMech.baseRackX-s*activeMech.travel;
+ }else if(activeMech.type==="gear-train"){
+  const angle=mechTime*1.8;
+  activeMech.g1.rotation.y=angle;
+  activeMech.g2.rotation.y=-angle*(12/36);
+ }
+}
+
+updateBom();detectCollisions();
+
 let previousMotionFrame=performance.now();
-function animate(now=performance.now()){requestAnimationFrame(animate);const delta=Math.min(.05,Math.max(0,(now-previousMotionFrame)/1000));previousMotionFrame=now;updateMotionPlayback(delta);controls.update();renderer.render(scene,camera)}animate();
+function animate(now=performance.now()){requestAnimationFrame(animate);const delta=Math.min(.05,Math.max(0,(now-previousMotionFrame)/1000));previousMotionFrame=now;updateMotionPlayback(delta);updateActiveMech(delta);updatePlumbGuide();controls.update();renderer.render(scene,camera)}animate();
 }
 </script>
 </body>
