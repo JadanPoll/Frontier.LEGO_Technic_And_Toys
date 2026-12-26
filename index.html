@@ -1144,6 +1144,8 @@ document.querySelector("#mechSpeed")?.addEventListener("click",()=>{
  updateMechBanner();
 });
 
+function gearPitchRadius(teeth){return teeth*1.1*0.94;}
+
 function loadPreset(name){
  setExplode(0);stopActiveMech();
  for(const o of [...instances])scene.remove(o);
@@ -1151,68 +1153,101 @@ function loadPreset(name){
  poseChainPlaying=false;poseChainElapsed=0;activeMotionId=null;currentStep=0;sequencePreview=false;
  document.querySelector("#presetsMenu").open=false;
 
+ const beamTopY=BEAM_THICKNESS/2; // beam centered at y=0 spans [-10..+10]
+ const gearLayer1Y=beamTopY+4.5;  // gear thickness 9 spans [10..19]
+ const gearLayer2Y=gearLayer1Y+9; // second stacked gear spans [19..28]
+ const bushOnG1Y=gearLayer1Y+4.5+5; // bush height 10 spans [19..29]
+
  if(name==="rack-pinion"){
   assemblyName="Rack & Pinion Drive";
+  const r20=gearPitchRadius(20);
+  // Base frame + vertical axle + 20T gear flush on beam + bush cap
   makeInstance(partMap.get("32524.dat"),0,0,0,{step:0,y:0});
-  makeInstance(partMap.get("3705.dat"),0,0,0,{step:0,y:0});
-  const gear=makeInstance(partMap.get("32269.dat"),0,0,0,{step:1,y:22});
-  const rack=makeInstance(partMap.get("32132.dat"),0,34,0,{step:1,y:22});
-  activeMech={type:"rack-pinion",gear,rack,baseRackX:0,travel:42};
+  makeInstance(partMap.get("3705.dat"),0,0,0,{step:0,y:6});
+  const gear=makeInstance(partMap.get("32269.dat"),0,0,0,{step:1,y:gearLayer1Y});
+  makeInstance(partMap.get("3713.dat"),0,0,0,{step:1,y:bushOnG1Y});
+  // Rack teeth point +Z (base +8, tip +13, pitch +10.5); place at -(r20+10.5) so teeth interlock straight into gear!
+  const rackZ=-(r20+10.5);
+  const rack=makeInstance(partMap.get("32132.dat"),0,rackZ,0,{step:1,y:beamTopY});
+  activeMech={type:"rack-pinion",gear,rack,baseRackX:0,pitchR:r20,travel:r20*1.45};
   mechPlaying=true;mechTime=0;
-  camera.position.set(110,145,175);controls.target.set(0,14,10);
-  msg("Rack & Pinion · rotation → linear!");
+  camera.position.set(95,155,165);controls.target.set(0,12,-12);
+  msg("Rack & Pinion · meshed rolling without slip!");
  }else if(name==="gear-train"){
   assemblyName="3:1 Spur Gear Train";
+  const r12=gearPitchRadius(12),r36=gearPitchRadius(36);
+  const dist=r12+r36; // exact 49.63 pitch-circle mesh distance
+  const x1=-22,x2=x1+dist;
   makeInstance(partMap.get("32524.dat"),0,0,0,{step:0,y:0});
-  const g1=makeInstance(partMap.get("32270.dat"),-28,0,0,{step:1,y:20});
-  const g2=makeInstance(partMap.get("32498.dat"),24,0,0,{step:1,y:20});
-  activeMech={type:"gear-train",g1,g2};
+  makeInstance(partMap.get("3705.dat"),x1,0,0,{step:0,y:6});
+  makeInstance(partMap.get("3705.dat"),x2,0,0,{step:0,y:6});
+  const g1=makeInstance(partMap.get("32270.dat"),x1,0,0,{step:1,y:gearLayer1Y});
+  const g2=makeInstance(partMap.get("32498.dat"),x2,0,Math.PI/36,{step:1,y:gearLayer1Y});
+  makeInstance(partMap.get("3713.dat"),x1,0,0,{step:1,y:bushOnG1Y});
+  makeInstance(partMap.get("3713.dat"),x2,0,0,{step:1,y:bushOnG1Y});
+  activeMech={type:"gear-train",g1,g2,phase2:Math.PI/36};
   mechPlaying=true;mechTime=0;
-  camera.position.set(115,135,170);controls.target.set(0,15,0);
-  msg("3:1 Gear Train · 12T → 36T");
+  camera.position.set(105,150,165);controls.target.set(4,12,0);
+  msg("3:1 Gear Train · flush seated with axles & bushes!");
  }else if(name==="compound-gearbox"){
   assemblyName="5.4:1 Compound Gearbox";
+  const r12=gearPitchRadius(12),r20=gearPitchRadius(20),r36=gearPitchRadius(36);
+  const d1=r12+r36,d2=r20+r36;
+  const x1=-54,x2=x1+d1,x3=x2+d2;
   makeInstance(partMap.get("32525.dat"),0,0,0,{step:0,y:0});
-  makeInstance(partMap.get("3707.dat"),-62,0,0,{step:0,y:0});
-  makeInstance(partMap.get("3707.dat"),-10,0,0,{step:0,y:0});
-  makeInstance(partMap.get("3707.dat"),52,0,0,{step:0,y:0});
-  const g1=makeInstance(partMap.get("32270.dat"),-62,0,0,{step:1,y:20});
-  const g2=makeInstance(partMap.get("32498.dat"),-10,0,0,{step:1,y:20});
-  const g3=makeInstance(partMap.get("32269.dat"),-10,0,0,{step:2,y:34});
-  const g4=makeInstance(partMap.get("32498.dat"),52,0,0,{step:2,y:34});
-  activeMech={type:"compound-gearbox",g1,g2,g3,g4};
+  makeInstance(partMap.get("32073.dat"),x1,0,0,{step:0,y:8});
+  makeInstance(partMap.get("32073.dat"),x2,0,0,{step:0,y:12});
+  makeInstance(partMap.get("32073.dat"),x3,0,0,{step:0,y:12});
+  const g1=makeInstance(partMap.get("32270.dat"),x1,0,0,{step:1,y:gearLayer1Y});
+  const g2=makeInstance(partMap.get("32498.dat"),x2,0,Math.PI/36,{step:1,y:gearLayer1Y});
+  const g3=makeInstance(partMap.get("32269.dat"),x2,0,0,{step:2,y:gearLayer2Y});
+  const g4=makeInstance(partMap.get("32498.dat"),x3,0,Math.PI/36,{step:2,y:gearLayer2Y});
+  makeInstance(partMap.get("3713.dat"),x1,0,0,{step:1,y:bushOnG1Y});
+  makeInstance(partMap.get("3713.dat"),x2,0,0,{step:2,y:gearLayer2Y+9.5});
+  makeInstance(partMap.get("3713.dat"),x3,0,0,{step:2,y:gearLayer2Y+9.5});
+  activeMech={type:"compound-gearbox",g1,g2,g3,g4,phase:Math.PI/36};
   mechPlaying=true;mechTime=0;
-  camera.position.set(135,155,215);controls.target.set(-5,20,0);
-  msg("Compound Gearbox · 5.4:1 reduction!");
+  camera.position.set(125,165,210);controls.target.set(0,18,0);
+  msg("5.4:1 Compound Gearbox · two flush stacked stages!");
  }else if(name==="worm-drive"){
   assemblyName="36:1 Worm Drive";
+  const r36=gearPitchRadius(36);
   makeInstance(partMap.get("32524.dat"),0,0,0,{step:0,y:0});
-  const worm=makeInstance(partMap.get("4716.dat"),0,44,0,{step:1,y:26,rotation:[0,0,Math.PI/2]});
-  const axle=makeInstance(partMap.get("3707.dat"),0,44,0,{step:1,y:26,rotation:[0,0,Math.PI/2]});
-  const wheel=makeInstance(partMap.get("32498.dat"),0,0,0,{step:2,y:22});
+  makeInstance(partMap.get("3705.dat"),0,0,0,{step:0,y:6});
+  const wheel=makeInstance(partMap.get("32498.dat"),0,0,0,{step:1,y:gearLayer1Y});
+  makeInstance(partMap.get("3713.dat"),0,0,0,{step:1,y:bushOnG1Y});
+  // Worm gear sits tangentially against the 36T wheel's outer pitch circle
+  const wormZ=r36+4.6;
+  const worm=makeInstance(partMap.get("4716.dat"),0,wormZ,0,{step:2,y:gearLayer1Y,rotation:[0,0,Math.PI/2]});
+  const axle=makeInstance(partMap.get("3707.dat"),0,wormZ,0,{step:2,y:gearLayer1Y,rotation:[0,0,Math.PI/2]});
   activeMech={type:"worm-drive",worm,axle,wheel};
   mechPlaying=true;mechTime=0;
-  camera.position.set(125,135,180);controls.target.set(0,18,16);
-  msg("Worm Drive · 36:1 self-locking torque!");
+  camera.position.set(115,135,175);controls.target.set(0,14,14);
+  msg("36:1 Worm Drive · tangential high-torque mesh!");
  }else if(name==="wiper-crank"){
   assemblyName="Wiper Crank-Swing";
   makeInstance(partMap.get("40490.dat"),0,0,0,{step:0,y:0});
-  const crank=makeInstance(partMap.get("32270.dat"),-38,0,0,{step:1,y:20});
-  const link=makeInstance(partMap.get("32523.dat"),-16,0,0,{step:1,y:32});
-  const blade=makeInstance(partMap.get("32316.dat"),38,0,0,{step:2,y:20});
-  activeMech={type:"wiper-crank",crank,link,blade};
+  const crankX=-44,bladeX=44;
+  makeInstance(partMap.get("3705.dat"),crankX,0,0,{step:0,y:6});
+  makeInstance(partMap.get("3705.dat"),bladeX,0,0,{step:0,y:6});
+  const crank=makeInstance(partMap.get("32270.dat"),crankX,0,0,{step:1,y:gearLayer1Y});
+  const link=makeInstance(partMap.get("32523.dat"),crankX+22,0,0,{step:1,y:gearLayer1Y+14.5});
+  const blade=makeInstance(partMap.get("32316.dat"),bladeX,0,0,{step:2,y:BEAM_THICKNESS});
+  makeInstance(partMap.get("2780.dat"),bladeX,0,0,{step:2,y:beamTopY});
+  activeMech={type:"wiper-crank",crank,link,blade,crankX,bladeX};
   mechPlaying=true;mechTime=0;
-  camera.position.set(125,145,195);controls.target.set(0,18,0);
-  msg("Wiper Crank-Swing · smooth arc!");
+  camera.position.set(120,145,185);controls.target.set(0,18,0);
+  msg("Wiper Crank-Swing · flush pivot linkage!");
  }else if(name==="hinge-arm"){
   assemblyName="Twin-Beam Hinge Arm";
   const b1=makeInstance(partMap.get("32316.dat"),0,0,0,{step:0,y:0});
-  const pin=makeInstance(partMap.get("2780.dat"),0,0,0,{step:1,y:0,connection:{targetPartId:b1.userData.id,targetPort:"hole:3"}});
+  // Use long 3L pin centered at y = BEAM_THICKNESS / 2 so it spans BOTH stacked beams symmetrically!
+  const pin=makeInstance(partMap.get("6558.dat"),0,0,0,{step:1,y:beamTopY,connection:{targetPartId:b1.userData.id,targetPort:"hole:3"}});
   const b2=makeInstance(partMap.get("32316.dat"),0,0,0,{step:1,y:BEAM_THICKNESS});
   connections.push({id:"connection-hinge-arm",type:"pin-through-hole",from:{partId:pin.userData.id,port:"shaft",offset:.5*BEAM_THICKNESS/pitch},to:{partId:b2.userData.id,port:"hole:3"},mobility:"fixed"});
   select(b2);toggleMotionFor(b2,b2.position.clone());
-  camera.position.set(125,140,170);controls.target.set(0,14,0);
-  msg("Twin-Beam Hinge live!");
+  camera.position.set(125,135,165);controls.target.set(0,12,0);
+  msg("Twin-Beam Hinge · long pin spans both beams!");
  }else{
   assemblyName="Untitled build";
   makeInstance(partMap.get("32316.dat"),0,0,0,{step:0});
@@ -1230,34 +1265,35 @@ function updateActiveMech(delta){
  if(!activeMech||!mechPlaying||explodeAmount>0.01)return;
  mechTime+=delta*mechSpeedMul;
  if(activeMech.type==="rack-pinion"){
-  const s=Math.sin(mechTime*1.35);
-  activeMech.gear.rotation.y=s*1.6;
-  activeMech.rack.position.x=activeMech.baseRackX-s*activeMech.travel;
+  const angle=Math.sin(mechTime*1.35)*1.45;
+  activeMech.gear.rotation.y=angle;
+  // Exact rolling-without-slip coupling: rack translates by +angle * pitchRadius
+  activeMech.rack.position.x=activeMech.baseRackX+angle*activeMech.pitchR;
  }else if(activeMech.type==="gear-train"){
   const a=mechTime*1.8;
   activeMech.g1.rotation.y=a;
-  activeMech.g2.rotation.y=-a*(12/36);
+  activeMech.g2.rotation.y=activeMech.phase2-a*(12/36);
  }else if(activeMech.type==="compound-gearbox"){
   const a=mechTime*2.4;
   const stage1=-a*(12/36);
   const stage2=-stage1*(20/36);
   activeMech.g1.rotation.y=a;
-  activeMech.g2.rotation.y=stage1;
+  activeMech.g2.rotation.y=activeMech.phase+stage1;
   activeMech.g3.rotation.y=stage1;
-  activeMech.g4.rotation.y=stage2;
+  activeMech.g4.rotation.y=activeMech.phase+stage2;
  }else if(activeMech.type==="worm-drive"){
   const a=mechTime*3.6;
   activeMech.worm.rotation.x=a;
   activeMech.axle.rotation.x=a;
-  activeMech.wheel.rotation.y=a/36*6;
+  activeMech.wheel.rotation.y=-a/6;
  }else if(activeMech.type==="wiper-crank"){
   const a=mechTime*1.9;
   activeMech.crank.rotation.y=a;
-  const ox=-38+Math.cos(a)*14,oz=Math.sin(a)*14;
+  const ox=activeMech.crankX+Math.cos(a)*11,oz=Math.sin(a)*11;
   activeMech.link.position.x=ox+22;
-  activeMech.link.position.z=oz*.45;
-  activeMech.link.rotation.y=-Math.sin(a)*.25;
-  activeMech.blade.rotation.y=Math.sin(a)*.78;
+  activeMech.link.position.z=oz*.55;
+  activeMech.link.rotation.y=-Math.sin(a)*.24;
+  activeMech.blade.rotation.y=Math.sin(a)*.72;
  }
 }
 
