@@ -329,7 +329,8 @@ const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connectio
 const connectors=createConnectorSystem({THREE,pitch,partMap,instances,connections});
 const buildLanguage=createBuildLanguage({partMap,connectors,pitch});
 let selected=null, placing=null, nextInstanceId=1, currentStep=0, sequencePreview=false, previewStepIndex=0, workPlane="XZ", assemblyName="Untitled build", dragState=null, snapMarker=null, lastPartTap=null, activeMotionId=null;
-const motionTracks=[];
+const motionTracks=[],poseChain=[];
+let poseChainPlaying=false,poseChainElapsed=0,poseChainSpeed=1;
 const scene=new THREE.Scene();scene.background=new THREE.Color("#f4f7f9");
 const camera=new THREE.PerspectiveCamera(42,1,.1,2000);camera.position.set(145,145,185);camera.up.set(0,1,0);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -421,13 +422,13 @@ function toggleSequencePreview(){
  updateCatalog();refreshStepControls();msg(sequencePreview?"Build preview · step 1.":"Build editing resumed.");
 }
 
-function snapshotModel(){return {assemblyName,currentStep,parts:instances.map(o=>({id:o.userData.id,part:o.userData.partId,step:o.userData.step,x:o.position.x,y:o.position.y,z:o.position.z,rot:o.userData.rot,rotX:o.userData.rotX,rotZ:o.userData.rotZ})),connections:connections.map(c=>structuredClone(c)),motions:serializedMotions(),selectedId:selected?.userData.id||null};}
+function snapshotModel(){return {assemblyName,currentStep,parts:instances.map(o=>({id:o.userData.id,part:o.userData.partId,step:o.userData.step,x:o.position.x,y:o.position.y,z:o.position.z,rot:o.userData.rot,rotX:o.userData.rotX,rotZ:o.userData.rotZ})),connections:connections.map(c=>structuredClone(c)),motions:serializedMotions(),poseChain:serializedPoseChain(),selectedId:selected?.userData.id||null};}
 function restoreModel(state){
  for(const obj of [...instances])scene.remove(obj);
  instances.length=0;connections.length=0;assemblyName=state.assemblyName;currentStep=state.currentStep||0;sequencePreview=false;
  for(const item of state.parts)makeInstance(partMap.get(item.part),item.x,item.z,item.rot,{id:item.id,step:item.step,y:item.y||0,rotX:item.rotX||0,rotZ:item.rotZ||0});
  connections.push(...state.connections.map(c=>structuredClone(c)));
- motionTracks.splice(0,motionTracks.length,...restoreMotionData(state.motions||[]));activeMotionId=null;
+ motionTracks.splice(0,motionTracks.length,...restoreMotionData(state.motions||[]));poseChain.splice(0,poseChain.length,...restorePoseChain(state.poseChain||[]));poseChainSpeed=motionTracks[0]?.speed||1;poseChainPlaying=false;poseChainElapsed=0;activeMotionId=null;
  for(const motion of motionTracks)applyMotionAngle(motion,motion.currentAngle);
  select(instances.find(o=>o.userData.id===state.selectedId)||null);
  placing=null;dragState=null;snapMarker.visible=false;renderMotionHud();updateCatalog();
@@ -514,6 +515,12 @@ function movingAssembly(root,pivotPartId){
  }
  return group;
 }
+function serializedPoseChain(){return poseChain.map(frame=>({angles:{...frame.angles}}))}
+function restorePoseChain(items){
+ if(!Array.isArray(items))return [];
+ return items.filter(frame=>frame&&frame.angles&&typeof frame.angles==="object"&&!Array.isArray(frame.angles))
+  .slice(0,16).map(frame=>({angles:Object.fromEntries(Object.entries(frame.angles).filter(([id,angle])=>motionTracks.some(m=>m.id===id)&&Number.isFinite(angle)).map(([id,angle])=>[id,THREE.MathUtils.clamp(angle,-90,90)]))})).filter(frame=>Object.keys(frame.angles).length);
+}
 function serializedMotions(){return motionTracks.map(m=>({id:m.id,partId:m.partId,pivotPartId:m.pivotPartId||null,pivot:[...m.pivot],axis:[...m.axis],base:m.base.map(p=>({id:p.id,position:[...p.position],quaternion:[...p.quaternion]})),frames:[...m.frames],range:m.range,speed:m.speed,label:m.label,currentAngle:m.currentAngle,elapsed:m.elapsed}))}
 function restoreMotionData(items){
  if(!Array.isArray(items))return [];
@@ -528,10 +535,10 @@ function setMotionPlaying(motion,playing){
 }
 function toggleMotionFor(root,hitPoint){
  if(!root)return;let motion=motionForRoot(root);
- if(motion){setMotionPlaying(motion,!motion.playing);activeMotionId=motion.id;renderMotionHud();if(!motion.playing)renderInspector();msg(motion.playing?"Motion playing · double-tap to pause.":"Motion paused · adjust or add a pose.");return}
+ if(motion){toggleMotionPlayback(motion);activeMotionId=motion.id;renderMotionHud();if(!motion.playing&&!poseChainPlaying)renderInspector();msg((poseChain.length>1?poseChainPlaying:motion.playing)?"Motion playing · double-tap to pause.":"Motion paused · adjust or add a pose.");return}
  const pivot=motionPivotFor(root,hitPoint||root.position),movingRoot=instances.find(o=>o.userData.id===pivot.movingPartId)||root,base=movingAssembly(movingRoot,pivot.pivotPartId).map(obj=>({id:obj.userData.id,position:obj.position.toArray(),quaternion:obj.quaternion.toArray()}));
  motion={id:"motion-"+movingRoot.userData.id,partId:movingRoot.userData.id,pivotPartId:pivot.pivotPartId,pivot:pivot.pivot.toArray(),axis:pivot.axis.toArray(),base,frames:[0,-45,45],range:45,speed:1,label:pivot.label,playing:true,elapsed:0,currentAngle:0};
- motionTracks.push(motion);activeMotionId=motion.id;updateMotionGhost(motion);renderMotionHud();recordHistory("Create pivot motion");msg("Pivot motion · "+pivot.label+" · double-tap to pause.");
+ motionTracks.push(motion);poseChainPlaying=false;activeMotionId=motion.id;updateMotionGhost(motion);renderMotionHud();recordHistory("Create pivot motion");msg("Pivot motion · "+pivot.label+" · double-tap to pause.");
 }
 function motionPartRoot(motion){return instances.find(o=>o.userData.id===motion.partId)||null}
 function applyMotionAngle(motion,angle){
@@ -551,23 +558,32 @@ function updateMotionGhost(motion){
  for(let i=0;i<2;i++){turn.setFromAxisAngle(axis,THREE.MathUtils.degToRad(i?motion.range:-motion.range));motionEnds[i].position.copy(pivot).add(unit.clone().applyQuaternion(turn).multiplyScalar(radius))}
  motionGhost.visible=activeMotionId===motion.id;
 }
+function toggleMotionPlayback(motion){
+ if(poseChain.length>1){poseChainPlaying=!poseChainPlaying;for(const item of motionTracks)item.playing=false;return}
+ setMotionPlaying(motion,!motion.playing);
+}
 function renderMotionHud(){
  const hud=document.querySelector("#motionHud"),motion=motionTracks.find(m=>m.id===activeMotionId);
  if(!hud||!motion){if(hud)hud.hidden=true;motionGhost.visible=false;return}
  hud.hidden=false;const root=motionPartRoot(motion);document.querySelector("#motionTitle").textContent=motion.label+" · "+(root&&partMap.get(root.userData.partId)?.name||"part");
- const toggle=document.querySelector("#motionToggle");toggle.textContent=motion.playing?"Ⅱ":"▶";toggle.title=motion.playing?"Pause motion":"Play motion";
+ const toggle=document.querySelector("#motionToggle");toggle.textContent=(poseChain.length>1?poseChainPlaying:motion.playing)?"Ⅱ":"▶";toggle.title=(poseChain.length>1?poseChainPlaying:motion.playing)?"Pause motion":"Play motion";
  const angle=document.querySelector("#motionAngle");angle.min=-motion.range;angle.max=motion.range;angle.value=Math.round(motion.currentAngle);
- document.querySelector("#motionRange").value=String(motion.range);document.querySelector("#motionSpeed").value=String(motion.speed);document.querySelector("#motionFrameCount").textContent=motion.frames.length+" poses";updateMotionGhost(motion);
+ document.querySelector("#motionRange").value=String(motion.range);document.querySelector("#motionSpeed").value=String(motion.speed);document.querySelector("#motionFrameCount").textContent=poseChain.length?poseChain.length+" chain poses":motion.frames.length+" poses";updateMotionGhost(motion);
 }
 function updateMotionPlayback(delta){
+ if(poseChainPlaying&&poseChain.length>1){
+  poseChainElapsed+=delta*poseChainSpeed;const position=poseChainElapsed/.8,index=Math.floor(position)%poseChain.length,blend=position-Math.floor(position),first=poseChain[index].angles,next=poseChain[(index+1)%poseChain.length].angles;
+  for(const motion of motionTracks){const a=first[motion.id]??0,b=next[motion.id]??a;applyMotionAngle(motion,THREE.MathUtils.lerp(a,b,blend))}
+  return;
+ }
  for(const motion of motionTracks){if(!motion.playing||motion.frames.length<2)continue;motion.elapsed+=delta*motion.speed;const position=motion.elapsed/.8,index=Math.floor(position)%motion.frames.length,blend=position-Math.floor(position);applyMotionAngle(motion,THREE.MathUtils.lerp(motion.frames[index],motion.frames[(index+1)%motion.frames.length],blend))}
 }
-document.querySelector("#motionToggle").onclick=()=>{const motion=motionTracks.find(m=>m.id===activeMotionId);if(!motion)return;setMotionPlaying(motion,!motion.playing);renderMotionHud();if(!motion.playing)renderInspector()};
-document.querySelector("#motionAngle").oninput=e=>{const motion=motionTracks.find(m=>m.id===activeMotionId);if(!motion)return;motion.playing=false;motion.elapsed=0;motion.scrubbed=true;applyMotionAngle(motion,Number(e.target.value));renderMotionHud();renderInspector()};
-document.querySelector("#motionRange").onchange=e=>{const motion=motionTracks.find(m=>m.id===activeMotionId);if(!motion)return;motion.range=Number(e.target.value);motion.frames=motion.frames.map(a=>THREE.MathUtils.clamp(a,-motion.range,motion.range));motion.playing=false;motion.elapsed=0;applyMotionAngle(motion,0);renderMotionHud();recordHistory("Set motion range")};
-document.querySelector("#motionSpeed").onchange=e=>{const motion=motionTracks.find(m=>m.id===activeMotionId);if(!motion)return;motion.speed=Number(e.target.value);recordHistory("Set motion speed")};
-document.querySelector("#motionAddPose").onclick=()=>{const motion=motionTracks.find(m=>m.id===activeMotionId);if(!motion)return;motion.playing=false;const angle=Math.round(motion.currentAngle);if(motion.frames.length>=16){msg("Motion chain holds 16 poses.");return}if(motion.frames.at(-1)!==angle)motion.frames.push(angle);motion.elapsed=(motion.frames.length-1)*.8;motion.scrubbed=false;renderMotionHud();recordHistory("Add motion pose");msg("Pose "+motion.frames.length+" added to motion chain.")};
-document.querySelector("#motionClear").onclick=()=>{const index=motionTracks.findIndex(m=>m.id===activeMotionId);if(index<0)return;applyMotionAngle(motionTracks[index],0);motionTracks.splice(index,1);activeMotionId=null;renderMotionHud();recordHistory("Remove motion");msg("Pivot motion removed.")};
+document.querySelector("#motionToggle").onclick=()=>{const motion=motionTracks.find(m=>m.id===activeMotionId);if(!motion)return;toggleMotionPlayback(motion);renderMotionHud();if(!motion.playing&&!poseChainPlaying)renderInspector()};
+document.querySelector("#motionAngle").oninput=e=>{const motion=motionTracks.find(m=>m.id===activeMotionId);if(!motion)return;motion.playing=false;poseChainPlaying=false;motion.elapsed=0;motion.scrubbed=true;applyMotionAngle(motion,Number(e.target.value));renderMotionHud();renderInspector()};
+document.querySelector("#motionRange").onchange=e=>{const motion=motionTracks.find(m=>m.id===activeMotionId);if(!motion)return;motion.range=Number(e.target.value);motion.frames=motion.frames.map(a=>THREE.MathUtils.clamp(a,-motion.range,motion.range));motion.playing=false;poseChainPlaying=false;motion.elapsed=0;applyMotionAngle(motion,0);renderMotionHud();recordHistory("Set motion range")};
+document.querySelector("#motionSpeed").onchange=e=>{const motion=motionTracks.find(m=>m.id===activeMotionId);if(!motion)return;motion.speed=Number(e.target.value);poseChainSpeed=motion.speed;recordHistory("Set motion speed")};
+document.querySelector("#motionAddPose").onclick=()=>{const motion=motionTracks.find(m=>m.id===activeMotionId);if(!motion)return;if(poseChain.length>=16){msg("Motion chain holds 16 poses.");return}poseChainPlaying=false;for(const item of motionTracks)item.playing=false;const angles=Object.fromEntries(motionTracks.map(item=>[item.id,Math.round(item.currentAngle)]));if(!poseChain.length||JSON.stringify(poseChain.at(-1).angles)!==JSON.stringify(angles))poseChain.push({angles});poseChainElapsed=(poseChain.length-1)*.8;renderMotionHud();recordHistory("Add motion pose");msg("Pose "+poseChain.length+" added to the motion chain.")};
+document.querySelector("#motionClear").onclick=()=>{const index=motionTracks.findIndex(m=>m.id===activeMotionId);if(index<0)return;applyMotionAngle(motionTracks[index],0);motionTracks.splice(index,1);for(let i=poseChain.length-1;i>=0;i--){delete poseChain[i].angles[motionTracks[index]?.id];if(!Object.keys(poseChain[i].angles).length)poseChain.splice(i,1)}poseChainPlaying=false;activeMotionId=null;renderMotionHud();recordHistory("Remove motion");msg("Pivot motion removed.")};
 function planeAxes(){
  return workPlane==="XY"?[new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0)]:workPlane==="YZ"?[new THREE.Vector3(0,0,1),new THREE.Vector3(0,1,0)]:[new THREE.Vector3(1,0,0),new THREE.Vector3(0,0,1)];
 }
@@ -660,7 +676,7 @@ document.querySelector("#rotate").onclick=rotateSelected;
 document.querySelector("#workPlane").onchange=e=>{setWorkPlane(e.target.value);snapMarker.visible=false;msg("Work plane · "+e.target.value+".")};document.querySelector("#duplicate").onclick=duplicateSelected;document.querySelector("#delete").onclick=deleteSelected;
 document.querySelector("#selectTool").onclick=()=>{placing=null;updateCatalog();select(null);msg("Select mode. Choose a part to inspect or a catalog item to place.");};
 document.querySelector("#home").onclick=()=>{camera.position.set(145,145,185);controls.target.set(0,12,0);controls.update()};
-document.querySelector("#clear").onclick=()=>{for(const o of [...instances])scene.remove(o);instances.length=0;connections.length=0;motionTracks.length=0;activeMotionId=null;renderMotionHud();currentStep=0;sequencePreview=false;select(null);updateCatalog();refreshStepControls();recordHistory("Clear build");msg("Build cleared.");};
+document.querySelector("#clear").onclick=()=>{for(const o of [...instances])scene.remove(o);instances.length=0;connections.length=0;motionTracks.length=0;poseChain.length=0;poseChainPlaying=false;poseChainElapsed=0;activeMotionId=null;renderMotionHud();currentStep=0;sequencePreview=false;select(null);updateCatalog();refreshStepControls();recordHistory("Clear build");msg("Build cleared.");};
 window.addEventListener("keydown",e=>{
  if(e.target.matches("input"))return;
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="z"){e.preventDefault();e.shiftKey?redoBuild():undoBuild();return}
@@ -671,7 +687,7 @@ window.addEventListener("keydown",e=>{
  if(selected&&moves[e.key]){e.preventDefault();const [x,z]=moves[e.key];moveSelected(x,z)}
 });
 document.querySelector("#save").onclick=()=>{
- const motionData=serializedMotions();for(const motion of motionTracks){motion.playing=false;applyMotionAngle(motion,0)}const data=buildLanguage.createDocument({assemblyName,instances,connections});data.motions=motionData;for(const motion of motionTracks)applyMotionAngle(motion,motion.currentAngle);renderMotionHud();
+ const motionData=serializedMotions();for(const motion of motionTracks){motion.playing=false;applyMotionAngle(motion,0)}const data=buildLanguage.createDocument({assemblyName,instances,connections});data.motions=motionData;data.poseChain=serializedPoseChain();for(const motion of motionTracks)applyMotionAngle(motion,motion.currentAngle);renderMotionHud();
  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="lego-build.lbl.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);msg("Saved LEGO Build Language 0.1 · "+motionTracks.length+" motion track"+(motionTracks.length===1?"":"s")+".");
 };
 document.querySelector("#load").onclick=()=>document.querySelector("#loadfile").click();
@@ -683,7 +699,7 @@ document.querySelector("#loadfile").onchange=async e=>{
   assemblyName=data.assembly.name;
   for(const item of data.parts){const def=partMap.get(item.part),pos=item.pose.position,rot=item.pose.rotation;makeInstance(def,pos[0]*pitch,pos[2]*pitch,rot[1],{id:item.id,step:item.step,y:pos[1]*pitch,rotation:rot})}
   connections.push(...data.connections.map(link=>structuredClone(link)));
-  motionTracks.splice(0,motionTracks.length,...restoreMotionData(data.motions||[]));for(const motion of motionTracks)applyMotionAngle(motion,motion.currentAngle);activeMotionId=motionForRoot(selected)?.id||motionTracks[0]?.id||null;
+  motionTracks.splice(0,motionTracks.length,...restoreMotionData(data.motions||[]));poseChain.splice(0,poseChain.length,...restorePoseChain(data.poseChain||[]));poseChainPlaying=false;poseChainElapsed=0;poseChainSpeed=motionTracks[0]?.speed||1;for(const motion of motionTracks)applyMotionAngle(motion,motion.currentAngle);activeMotionId=motionForRoot(selected)?.id||motionTracks[0]?.id||null;
   currentStep=data.parts.reduce((max,item)=>Math.max(max,item.step),0);sequencePreview=false;placing=null;updateCatalog();renderMotionHud();refreshStepControls();recordHistory("Open model");msg("Loaded "+instances.length+" parts and "+connections.length+" connections · "+assemblyName+".");
  }catch(err){msg("Could not open model; current build kept: "+err.message)}
  e.target.value="";
@@ -723,7 +739,7 @@ function installLDraw(root,template){
 }
 
 function diagnosticsReport(){
- return {application:"Frontier LEGO Engineering Workbench",version:APP_VERSION,page:location.href,buildCommit:buildCommit(),library:{name:"gkjohnson/ldraw-parts-library",commit:LDRAW_SHA,state:window.ldrawState||"loading",error:window.ldrawError||null},model:{parts:instances.length,connections:connections.length,motions:motionTracks.map(m=>({partId:m.partId,pivotPartId:m.pivotPartId||null,playing:m.playing,poses:m.frames.length,range:m.range,speed:m.speed,currentAngle:Math.round(m.currentAngle)})),activeMotionId,selected:selected?.userData.id||null,placing,currentStep,sequencePreview,previewStepIndex,workPlane,history:(()=>{const state=history.state();return {entries:state.length,cursor:state.cursor,canUndo:state.canUndo,canRedo:state.canRedo}})()},viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio},imports:window.__LEGO_IMPORT_RESULTS__||[],recentErrors};
+ return {application:"Frontier LEGO Engineering Workbench",version:APP_VERSION,page:location.href,buildCommit:buildCommit(),library:{name:"gkjohnson/ldraw-parts-library",commit:LDRAW_SHA,state:window.ldrawState||"loading",error:window.ldrawError||null},model:{parts:instances.length,connections:connections.length,motions:motionTracks.map(m=>({partId:m.partId,pivotPartId:m.pivotPartId||null,playing:m.playing,poses:m.frames.length,range:m.range,speed:m.speed,currentAngle:Math.round(m.currentAngle)}),poseChain:{poses:poseChain.length,playing:poseChainPlaying}),activeMotionId,selected:selected?.userData.id||null,placing,currentStep,sequencePreview,previewStepIndex,workPlane,history:(()=>{const state=history.state();return {entries:state.length,cursor:state.cursor,canUndo:state.canUndo,canRedo:state.canRedo}})()},viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio},imports:window.__LEGO_IMPORT_RESULTS__||[],recentErrors};
 }
 function initializeDiagnostics(){
  const d=document.querySelector("#diagDialog"),ta=document.querySelector("#diagText"),status=document.querySelector("#diagStatus");
