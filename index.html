@@ -518,8 +518,8 @@ function serializedMotions(){return motionTracks.map(m=>({id:m.id,partId:m.partI
 function restoreMotionData(items){
  if(!Array.isArray(items))return [];
  return items.filter(m=>m&&typeof m.id==="string"&&typeof m.partId==="string"&&Array.isArray(m.pivot)&&m.pivot.length===3&&m.pivot.every(Number.isFinite)&&Array.isArray(m.axis)&&m.axis.length===3&&m.axis.every(Number.isFinite)&&new THREE.Vector3(...m.axis).lengthSq()>1e-8&&Array.isArray(m.base)&&m.base.length&&Array.isArray(m.frames)&&m.frames.length>=2&&m.frames.length<=16)
-  .map(m=>({id:m.id,partId:m.partId,pivot:[...m.pivot],axis:new THREE.Vector3(...m.axis).normalize().toArray(),base:m.base.filter(p=>instances.some(o=>o.userData.id===p.id)&&Array.isArray(p.position)&&p.position.length===3&&p.position.every(Number.isFinite)&&Array.isArray(p.quaternion)&&p.quaternion.length===4&&p.quaternion.every(Number.isFinite)).map(p=>({id:p.id,position:[...p.position],quaternion:[...p.quaternion]})),frames:m.frames.filter(Number.isFinite).map(a=>THREE.MathUtils.clamp(a,-90,90)),range:[30,45,90].includes(Number(m.range))?Number(m.range):45,speed:[.5,1,2].includes(Number(m.speed))?Number(m.speed):1,label:String(m.label||"Pivot motion"),pivotPartId:typeof m.pivotPartId==="string"?m.pivotPartId:null,playing:false,elapsed:Number.isFinite(m.elapsed)?Math.max(0,m.elapsed):0,currentAngle:Number.isFinite(m.currentAngle)?THREE.MathUtils.clamp(m.currentAngle,-90,90):0}))
-  .filter(m=>m.base.length&&m.frames.length>=2&&instances.some(o=>o.userData.id===m.partId));
+  .map(m=>({id:m.id,partId:m.partId,pivot:[...m.pivot],axis:new THREE.Vector3(...m.axis).normalize().toArray(),base:m.base.filter(p=>p&&instances.some(o=>o.userData.id===p.id)&&Array.isArray(p.position)&&p.position.length===3&&p.position.every(Number.isFinite)&&Array.isArray(p.quaternion)&&p.quaternion.length===4&&p.quaternion.every(Number.isFinite)).map(p=>({id:p.id,position:[...p.position],quaternion:[...p.quaternion]})),frames:m.frames.filter(Number.isFinite).map(a=>THREE.MathUtils.clamp(a,-90,90)),range:[30,45,90].includes(Number(m.range))?Number(m.range):45,speed:[.5,1,2].includes(Number(m.speed))?Number(m.speed):1,label:String(m.label||"Pivot motion"),pivotPartId:typeof m.pivotPartId==="string"?m.pivotPartId:null,playing:false,elapsed:Number.isFinite(m.elapsed)?Math.max(0,m.elapsed):0,currentAngle:Number.isFinite(m.currentAngle)?THREE.MathUtils.clamp(m.currentAngle,-90,90):0}))
+  .filter(m=>m.base.length&&m.frames.length>=2&&instances.some(o=>o.userData.id===m.partId)&&(!m.pivotPartId||instances.some(o=>o.userData.id===m.pivotPartId)));
 }
 function motionForRoot(root){return root&&motionTracks.find(m=>m.partId===root.userData.id||m.pivotPartId===root.userData.id)}
 function toggleMotionFor(root,hitPoint){
@@ -668,7 +668,7 @@ window.addEventListener("keydown",e=>{
 });
 document.querySelector("#save").onclick=()=>{
  const motionData=serializedMotions();for(const motion of motionTracks){motion.playing=false;applyMotionAngle(motion,0)}const data=buildLanguage.createDocument({assemblyName,instances,connections});data.motions=motionData;for(const motion of motionTracks)applyMotionAngle(motion,motion.currentAngle);renderMotionHud();
- const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="lego-build.lbl.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);msg("Saved LEGO Build Language 0.1.");
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="lego-build.lbl.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);msg("Saved LEGO Build Language 0.1 · "+motionTracks.length+" motion track"+(motionTracks.length===1?"":"s")+".");
 };
 document.querySelector("#load").onclick=()=>document.querySelector("#loadfile").click();
 document.querySelector("#loadfile").onchange=async e=>{
