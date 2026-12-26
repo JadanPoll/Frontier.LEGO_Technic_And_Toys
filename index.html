@@ -217,6 +217,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
       <span class="stepper" aria-label="Steps"><button id="stepPrev" title="Previous step">‹</button><span id="stepLabel" class="step-label">1</span><button id="stepNext" title="Next step">›</button><button id="stepPreview" title="Step preview" aria-label="Preview build steps">👁</button></span>
       <details id="explodeMenu" class="tool-menu"><summary title="Explode / blow-up view" aria-label="Explode view">💥</summary><div class="tool-popover explode-popover"><div class="explode-row"><span>Explode</span><input id="explodeSlider" type="range" min="0" max="100" value="0" aria-label="Explode view"><b id="explodeVal">0%</b></div></div></details>
       <details id="presetsMenu" class="tool-menu"><summary title="Starter builds & live mechanisms" aria-label="Presets">★</summary><div class="tool-popover">
+        <button class="preset-btn" data-preset="unbraced-challenge">⚡ Unbraced Gearbox (Challenge)</button>
         <button class="preset-btn" data-preset="rack-pinion">⚙ Rack &amp; Pinion</button>
         <button class="preset-btn" data-preset="gear-train">⚙ 3:1 Gear Train</button>
         <button class="preset-btn" data-preset="hinge-arm">⟐ Twin-Beam Hinge</button>
@@ -237,7 +238,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
         <div class="motion-controls"><button id="motionToggle" class="primary" title="Play or pause">▶</button><label class="pose-control"><span class="visually-hidden">Pose</span><input id="motionAngle" type="range" min="-90" max="90" step="1" value="0"></label><button id="motionAddPose" title="Save pose">＋</button><details id="motionSettings" class="motion-settings"><summary title="Settings">⚙</summary><div class="motion-options"><label>Range <select id="motionRange"><option value="30">±30°</option><option value="45" selected>±45°</option><option value="90">±90°</option></select></label><label>Speed <select id="motionSpeed"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div></details></div>
         <div class="motion-foot"><span id="motionFrameCount"></span></div>
       </div>
-      <div id="mechBanner" class="mech-banner" hidden><button id="mechToggle" class="primary">❚❚</button><button id="mechSpeed" title="Change speed">1×</button><span id="mechReadout">Live</span></div>
+      <div id="mechBanner" class="mech-banner" hidden><button id="mechToggle" class="primary">❚❚</button><button id="mechSpeed" title="Change speed">1×</button><button id="mechMode" title="Toggle Ideal kinematics vs Live Physics (bracing & tooth-skip)">Physics</button><span id="mechReadout">Live</span></div>
     </div>
     <div id="selectionHud" class="selection-hud" hidden>
       <div class="selection-head"><span id="selectionName" class="selection-name"></span><button id="selectionClose" class="icon-btn" style="width:24px;min-width:24px;height:24px;min-height:24px" title="Done" aria-label="Deselect">×</button></div>
@@ -257,7 +258,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
             <button id="selectionRotate" title="Rotate 90°">↻</button>
           </div>
           <div class="selection-row">
-            <button id="selectionAnimate" class="primary" title="Animate">▶</button>
+            <button id="selectionAnimate" class="primary" title="Animate pivot">▶</button>
+            <button id="selectionMotor" title="Attach motor to drive connected gears/racks">⚡</button>
             <div class="selection-more"><button id="duplicate" title="Duplicate">⧉</button><button id="delete" title="Delete">🗑</button></div>
           </div>
         </div>
@@ -362,7 +364,7 @@ try {
   const fallbackRoot = revision
     ? "https://raw.githack.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/" + revision + "/"
     : "./";
-  const moduleNames = ["three", "connectors.js", "build-language.js", "history.js", "release.js", "OrbitControls.js", "LDrawLoader.js"];
+  const moduleNames = ["three", "connectors.js", "solver.js", "build-language.js", "history.js", "release.js", "OrbitControls.js", "LDrawLoader.js"];
   window.__LEGO_IMPORT_RESULTS__ = moduleNames.map((module) => ({ module, state: "loading", source: null, url: null, error: null }));
   const recordImport = (module, state, source, url, error = null) => {
     const index = window.__LEGO_IMPORT_RESULTS__.findIndex((row) => row.module === module);
@@ -396,6 +398,7 @@ try {
   const moduleLoads = [
     ["three", "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js", ["Scene", "WebGLRenderer"], () => import("three")],
     ["connectors.js", sourceRoot + "connectors.js", ["createConnectorSystem", "BEAM_THICKNESS"], () => importProjectModule("connectors.js")],
+    ["solver.js", sourceRoot + "solver.js", ["createSolver", "gearPitchRadius"], () => importProjectModule("solver.js")],
     ["build-language.js", sourceRoot + "build-language.js", ["createBuildLanguage"], () => importProjectModule("build-language.js")],
     ["history.js", sourceRoot + "history.js", ["createHistory"], () => importProjectModule("history.js")],
     ["release.js", sourceRoot + "release.js", ["APP_VERSION", "buildCommit", "initializeReleaseBadge"], () => importProjectModule("release.js")],
@@ -431,8 +434,9 @@ try {
 }
 if (dependencies) {
  try {
-  const [THREE, connectorModule, buildLanguageModule, historyModule, releaseModule, orbitModule, ldrawModule] = dependencies;
+  const [THREE, connectorModule, solverModule, buildLanguageModule, historyModule, releaseModule, orbitModule, ldrawModule] = dependencies;
   const { BEAM_THICKNESS, createConnectorSystem } = connectorModule;
+  const { createSolver } = solverModule;
   const { createBuildLanguage } = buildLanguageModule;
   const { createHistory } = historyModule;
   const { APP_VERSION, buildCommit, initializeReleaseBadge } = releaseModule;
@@ -467,6 +471,7 @@ const parts=[
 ];
 const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connections=[];
 const connectors=createConnectorSystem({THREE,pitch,partMap,instances,connections});
+const solver=createSolver({THREE,partMap,pitch});
 const buildLanguage=createBuildLanguage({partMap,connectors,pitch});
 let selected=null, placing=null, nextInstanceId=1, currentStep=0, sequencePreview=false, previewStepIndex=0, workPlane="XZ", assemblyName="Untitled build", dragState=null, holdState=null, snapMarker=null, lastPartTap=null, activeMotionId=null, activePartGroup="All";
 const motionTracks=[],poseChain=[];
@@ -1122,21 +1127,29 @@ function setExplode(pct){
 document.querySelector("#explodeSlider")?.addEventListener("input",e=>setExplode(Number(e.target.value)));
 
 var mechSpeedMul=1;
+var physicsMode=true;
 function stopActiveMech(){
  activeMech=null;mechPlaying=false;mechTime=0;
  const banner=document.querySelector("#mechBanner");if(banner)banner.hidden=true;
 }
-function updateMechBanner(){
- const banner=document.querySelector("#mechBanner"),toggle=document.querySelector("#mechToggle"),spd=document.querySelector("#mechSpeed"),readout=document.querySelector("#mechReadout");
+function updateMechBanner(telemetry=null,warnings=null){
+ const banner=document.querySelector("#mechBanner"),toggle=document.querySelector("#mechToggle"),spd=document.querySelector("#mechSpeed"),mode=document.querySelector("#mechMode"),readout=document.querySelector("#mechReadout");
  if(!banner||!activeMech){if(banner)banner.hidden=true;return}
  banner.hidden=false;
  toggle.textContent=mechPlaying?"❚❚":"▶";
  if(spd)spd.textContent=(mechSpeedMul===.5?"½":String(mechSpeedMul))+"×";
- if(activeMech.type==="rack-pinion")readout.textContent="Rack & Pinion · 20T → ±"+Math.round(activeMech.travel)+" mm";
- else if(activeMech.type==="gear-train")readout.textContent="3:1 Gear Train · 12T → 36T";
- else if(activeMech.type==="compound-gearbox")readout.textContent="5.4:1 Compound · 12→36 + 20→36";
- else if(activeMech.type==="worm-drive")readout.textContent="36:1 Worm Drive · High Torque";
- else if(activeMech.type==="wiper-crank")readout.textContent="Wiper Crank-Swing · 90° Arc";
+ if(mode){mode.textContent=physicsMode?"Physics":"Ideal";mode.classList.toggle("primary",physicsMode);}
+ if(warnings?.length){
+  readout.textContent="⚠ "+warnings[0];
+  readout.style.color=telemetry?.jammed||telemetry?.skipping?"#c62828":"#b54708";
+ }else if(telemetry){
+  const ratioStr=telemetry.ratio>1.05?telemetry.ratio.toFixed(1)+":1 · ":"";
+  readout.textContent=ratioStr+telemetry.connected+" parts · ✓ braced";
+  readout.style.color="#067647";
+ }else{
+  readout.textContent=activeMech.label||"Motor live";
+  readout.style.color="";
+ }
 }
 document.querySelector("#mechToggle")?.addEventListener("click",()=>{
  if(!activeMech)return;mechPlaying=!mechPlaying;updateMechBanner();
@@ -1145,6 +1158,19 @@ document.querySelector("#mechSpeed")?.addEventListener("click",()=>{
  const order=[1,2,.5];
  mechSpeedMul=order[(order.indexOf(mechSpeedMul)+1)%order.length];
  updateMechBanner();
+});
+document.querySelector("#mechMode")?.addEventListener("click",()=>{
+ physicsMode=!physicsMode;
+ updateMechBanner();
+ msg(physicsMode?"Physics ON · bracing & tooth-skip active":"Ideal mode · smooth kinematics");
+});
+document.querySelector("#selectionMotor")?.addEventListener("click",()=>{
+ if(!selected)return;
+ const def=partMap.get(selected.userData.partId);
+ if(!def||!["gear","axle","worm"].includes(def.kind)){msg("Select a gear, axle, or worm to motorize");return}
+ activeMech={motorId:selected.userData.id,omega:def.kind==="worm"?3.4:2.0,oscillate:false,label:"Motor on "+def.name};
+ mechPlaying=true;mechTime=0;updateMechBanner();
+ msg("⚡ Motor attached to "+def.name+"!");
 });
 
 function gearPitchRadius(teeth){return teeth*1.1*0.94;}
@@ -1156,42 +1182,54 @@ function loadPreset(name){
  poseChainPlaying=false;poseChainElapsed=0;activeMotionId=null;currentStep=0;sequencePreview=false;
  document.querySelector("#presetsMenu").open=false;
 
- const beamTopY=BEAM_THICKNESS/2; // beam centered at y=0 spans [-10..+10]
- const gearLayer1Y=beamTopY+4.5;  // gear thickness 9 spans [10..19]
- const gearLayer2Y=gearLayer1Y+9; // second stacked gear spans [19..28]
- const bushOnG1Y=gearLayer1Y+4.5+5; // bush height 10 spans [19..29]
+ const beamTopY=BEAM_THICKNESS/2;
+ const gearLayer1Y=beamTopY+4.5;
+ const gearLayer2Y=gearLayer1Y+9;
+ const bushOnG1Y=gearLayer1Y+4.5+5;
 
- if(name==="rack-pinion"){
+ if(name==="unbraced-challenge"){
+  assemblyName="Unbraced Gearbox Challenge";
+  const r12=gearPitchRadius(12),r36=gearPitchRadius(36);
+  const x1=-22,x2=x1+r12+r36;
+  // Single bottom beam only -> unbraced cantilever axles!
+  makeInstance(partMap.get("32524.dat"),0,0,0,{step:0,y:0});
+  makeInstance(partMap.get("32073.dat"),x1,0,0,{step:0,y:10});
+  makeInstance(partMap.get("32073.dat"),x2,0,0,{step:0,y:10});
+  const g1=makeInstance(partMap.get("32270.dat"),x1,0,0,{step:1,y:gearLayer1Y});
+  makeInstance(partMap.get("32498.dat"),x2,0,Math.PI/36,{step:1,y:gearLayer1Y});
+  makeInstance(partMap.get("3713.dat"),x1,0,0,{step:1,y:bushOnG1Y});
+  makeInstance(partMap.get("3713.dat"),x2,0,0,{step:1,y:bushOnG1Y});
+  activeMech={motorId:g1.userData.id,omega:2.2,oscillate:false,label:"3:1 Unbraced"};
+  mechPlaying=true;mechTime=0;physicsMode=true;
+  camera.position.set(105,150,170);controls.target.set(4,12,0);
+  msg("⚡ Unbraced gearbox! Add a 7L beam across the top to brace it!");
+ }else if(name==="rack-pinion"){
   assemblyName="Rack & Pinion Drive";
   const r20=gearPitchRadius(20);
-  // Base frame + vertical axle + 20T gear flush on beam + bush cap
   makeInstance(partMap.get("32524.dat"),0,0,0,{step:0,y:0});
   makeInstance(partMap.get("3705.dat"),0,0,0,{step:0,y:6});
   const gear=makeInstance(partMap.get("32269.dat"),0,0,0,{step:1,y:gearLayer1Y});
   makeInstance(partMap.get("3713.dat"),0,0,0,{step:1,y:bushOnG1Y});
-  // Rack teeth point +Z (base +8, tip +13, pitch +10.5); place at -(r20+10.5) so teeth interlock straight into gear!
   const rackZ=-(r20+10.5);
-  const rack=makeInstance(partMap.get("32132.dat"),0,rackZ,0,{step:1,y:beamTopY});
-  activeMech={type:"rack-pinion",gear,rack,baseRackX:0,pitchR:r20,travel:r20*1.45};
+  makeInstance(partMap.get("32132.dat"),0,rackZ,0,{step:1,y:beamTopY});
+  activeMech={motorId:gear.userData.id,omega:1.8,oscillate:true,label:"Rack & Pinion"};
   mechPlaying=true;mechTime=0;
   camera.position.set(95,155,165);controls.target.set(0,12,-12);
-  msg("Rack & Pinion · meshed rolling without slip!");
+  msg("Rack & Pinion · drag rack away to decouple or block it!");
  }else if(name==="gear-train"){
   assemblyName="3:1 Spur Gear Train";
   const r12=gearPitchRadius(12),r36=gearPitchRadius(36);
-  const dist=r12+r36; // exact 49.63 pitch-circle mesh distance
-  const x1=-22,x2=x1+dist;
+  const x1=-22,x2=x1+r12+r36;
   makeInstance(partMap.get("32524.dat"),0,0,0,{step:0,y:0});
-  makeInstance(partMap.get("3705.dat"),x1,0,0,{step:0,y:6});
-  makeInstance(partMap.get("3705.dat"),x2,0,0,{step:0,y:6});
+  makeInstance(partMap.get("32524.dat"),0,29,0,{step:2,y:29});
+  makeInstance(partMap.get("32073.dat"),x1,0,0,{step:0,y:10});
+  makeInstance(partMap.get("32073.dat"),x2,0,0,{step:0,y:10});
   const g1=makeInstance(partMap.get("32270.dat"),x1,0,0,{step:1,y:gearLayer1Y});
-  const g2=makeInstance(partMap.get("32498.dat"),x2,0,Math.PI/36,{step:1,y:gearLayer1Y});
-  makeInstance(partMap.get("3713.dat"),x1,0,0,{step:1,y:bushOnG1Y});
-  makeInstance(partMap.get("3713.dat"),x2,0,0,{step:1,y:bushOnG1Y});
-  activeMech={type:"gear-train",g1,g2,phase2:Math.PI/36};
+  makeInstance(partMap.get("32498.dat"),x2,0,Math.PI/36,{step:1,y:gearLayer1Y});
+  activeMech={motorId:g1.userData.id,omega:2.0,oscillate:false,label:"3:1 Gear Train"};
   mechPlaying=true;mechTime=0;
-  camera.position.set(105,150,165);controls.target.set(4,12,0);
-  msg("3:1 Gear Train · flush seated with axles & bushes!");
+  camera.position.set(105,150,165);controls.target.set(4,14,0);
+  msg("3:1 Gear Train · dual-braced & solver driven!");
  }else if(name==="compound-gearbox"){
   assemblyName="5.4:1 Compound Gearbox";
   const r12=gearPitchRadius(12),r20=gearPitchRadius(20),r36=gearPitchRadius(36);
@@ -1202,49 +1240,33 @@ function loadPreset(name){
   makeInstance(partMap.get("32073.dat"),x2,0,0,{step:0,y:12});
   makeInstance(partMap.get("32073.dat"),x3,0,0,{step:0,y:12});
   const g1=makeInstance(partMap.get("32270.dat"),x1,0,0,{step:1,y:gearLayer1Y});
-  const g2=makeInstance(partMap.get("32498.dat"),x2,0,Math.PI/36,{step:1,y:gearLayer1Y});
-  const g3=makeInstance(partMap.get("32269.dat"),x2,0,0,{step:2,y:gearLayer2Y});
-  const g4=makeInstance(partMap.get("32498.dat"),x3,0,Math.PI/36,{step:2,y:gearLayer2Y});
+  makeInstance(partMap.get("32498.dat"),x2,0,Math.PI/36,{step:1,y:gearLayer1Y});
+  makeInstance(partMap.get("32269.dat"),x2,0,0,{step:2,y:gearLayer2Y});
+  makeInstance(partMap.get("32498.dat"),x3,0,Math.PI/36,{step:2,y:gearLayer2Y});
   makeInstance(partMap.get("3713.dat"),x1,0,0,{step:1,y:bushOnG1Y});
   makeInstance(partMap.get("3713.dat"),x2,0,0,{step:2,y:gearLayer2Y+9.5});
   makeInstance(partMap.get("3713.dat"),x3,0,0,{step:2,y:gearLayer2Y+9.5});
-  activeMech={type:"compound-gearbox",g1,g2,g3,g4,phase:Math.PI/36};
+  activeMech={motorId:g1.userData.id,omega:2.4,oscillate:false,label:"5.4:1 Compound"};
   mechPlaying=true;mechTime=0;
   camera.position.set(125,165,210);controls.target.set(0,18,0);
-  msg("5.4:1 Compound Gearbox · two flush stacked stages!");
+  msg("5.4:1 Compound Gearbox · universal graph solver!");
  }else if(name==="worm-drive"){
   assemblyName="36:1 Worm Drive";
   const r36=gearPitchRadius(36);
   makeInstance(partMap.get("32524.dat"),0,0,0,{step:0,y:0});
   makeInstance(partMap.get("3705.dat"),0,0,0,{step:0,y:6});
-  const wheel=makeInstance(partMap.get("32498.dat"),0,0,0,{step:1,y:gearLayer1Y});
+  makeInstance(partMap.get("32498.dat"),0,0,0,{step:1,y:gearLayer1Y});
   makeInstance(partMap.get("3713.dat"),0,0,0,{step:1,y:bushOnG1Y});
-  // Worm gear sits tangentially against the 36T wheel's outer pitch circle
   const wormZ=r36+4.6;
   const worm=makeInstance(partMap.get("4716.dat"),0,wormZ,0,{step:2,y:gearLayer1Y,rotation:[0,0,Math.PI/2]});
-  const axle=makeInstance(partMap.get("3707.dat"),0,wormZ,0,{step:2,y:gearLayer1Y,rotation:[0,0,Math.PI/2]});
-  activeMech={type:"worm-drive",worm,axle,wheel};
+  makeInstance(partMap.get("3707.dat"),0,wormZ,0,{step:2,y:gearLayer1Y,rotation:[0,0,Math.PI/2]});
+  activeMech={motorId:worm.userData.id,omega:3.6,oscillate:false,label:"36:1 Worm Drive"};
   mechPlaying=true;mechTime=0;
   camera.position.set(115,135,175);controls.target.set(0,14,14);
-  msg("36:1 Worm Drive · tangential high-torque mesh!");
- }else if(name==="wiper-crank"){
-  assemblyName="Wiper Crank-Swing";
-  makeInstance(partMap.get("40490.dat"),0,0,0,{step:0,y:0});
-  const crankX=-44,bladeX=44;
-  makeInstance(partMap.get("3705.dat"),crankX,0,0,{step:0,y:6});
-  makeInstance(partMap.get("3705.dat"),bladeX,0,0,{step:0,y:6});
-  const crank=makeInstance(partMap.get("32270.dat"),crankX,0,0,{step:1,y:gearLayer1Y});
-  const link=makeInstance(partMap.get("32523.dat"),crankX+22,0,0,{step:1,y:gearLayer1Y+14.5});
-  const blade=makeInstance(partMap.get("32316.dat"),bladeX,0,0,{step:2,y:BEAM_THICKNESS});
-  makeInstance(partMap.get("2780.dat"),bladeX,0,0,{step:2,y:beamTopY});
-  activeMech={type:"wiper-crank",crank,link,blade,crankX,bladeX};
-  mechPlaying=true;mechTime=0;
-  camera.position.set(120,145,185);controls.target.set(0,18,0);
-  msg("Wiper Crank-Swing · flush pivot linkage!");
+  msg("36:1 Worm Drive · solver driven!");
  }else if(name==="hinge-arm"){
   assemblyName="Twin-Beam Hinge Arm";
   const b1=makeInstance(partMap.get("32316.dat"),0,0,0,{step:0,y:0});
-  // Use long 3L pin centered at y = BEAM_THICKNESS / 2 so it spans BOTH stacked beams symmetrically!
   const pin=makeInstance(partMap.get("6558.dat"),0,0,0,{step:1,y:beamTopY,connection:{targetPartId:b1.userData.id,targetPort:"hole:3"}});
   const b2=makeInstance(partMap.get("32316.dat"),0,0,0,{step:1,y:BEAM_THICKNESS});
   connections.push({id:"connection-hinge-arm",type:"pin-through-hole",from:{partId:pin.userData.id,port:"shaft",offset:.5*BEAM_THICKNESS/pitch},to:{partId:b2.userData.id,port:"hole:3"},mobility:"fixed"});
@@ -1264,114 +1286,22 @@ function loadPreset(name){
 
 document.querySelectorAll("[data-preset]").forEach(btn=>btn.onclick=()=>loadPreset(btn.dataset.preset));
 
-function isGearMeshed(a,b,rA,rB){
- if(!a||!b||!a.parent||!b.parent)return false;
- if(Math.abs(a.position.y-b.position.y)>12)return false;
- const distXZ=Math.hypot(a.position.x-b.position.x,a.position.z-b.position.z);
- return Math.abs(distXZ-(rA+rB))<9.5;
-}
-function isRackMeshed(gear,rack,rGear){
- if(!gear||!rack||!gear.parent||!rack.parent)return false;
- if(Math.abs(gear.position.y-rack.position.y)>14)return false;
- const rackPitchZ=rack.position.z+10.5;
- const zGap=Math.abs((gear.position.z-rackPitchZ)-rGear);
- if(zGap>10)return false;
- const rackHalfLen=((partMap.get(rack.userData.partId)?.holes||12)-1)*pitch/2+12;
- return Math.abs(gear.position.x-rack.position.x)<=rackHalfLen;
-}
-function isRackBlockedAt(rack,gear,nextX){
- const prevX=rack.position.x;
- rack.position.x=nextX;
- const rBox=new THREE.Box3().setFromObject(rack).expandByScalar(-2.2);
- let blocked=null;
- for(const obj of instances){
-  if(obj===rack||obj===gear)continue;
-  const oBox=new THREE.Box3().setFromObject(obj).expandByScalar(-1.5);
-  if(!oBox.isEmpty()&&rBox.intersectsBox(oBox)){blocked=obj;break;}
- }
- rack.position.x=prevX;
- return blocked;
-}
-function setMechStatus(text,warn=false){
- const r=document.querySelector("#mechReadout");if(!r)return;
- r.textContent=text;
- r.style.color=warn?"#c62828":"";
-}
-
 function updateActiveMech(delta){
  if(!activeMech||!mechPlaying||explodeAmount>0.01)return;
  const step=delta*mechSpeedMul;
- if(activeMech.type==="rack-pinion"){
-  const {gear,rack,pitchR}=activeMech;
-  const meshed=isRackMeshed(gear,rack,pitchR);
-  // Gear spins either way, driven by its center axle
-  const nextTime=mechTime+step;
-  const angle=Math.sin(nextTime*1.35)*1.45;
-  const prevAngle=Math.sin(mechTime*1.35)*1.45;
-  const dAngle=angle-prevAngle;
-  gear.rotation.y=angle;
-  if(!meshed){
-   mechTime=nextTime;
-   setMechStatus("Rack unmeshed · slide back to engage",true);
-   return;
-  }
-  const nextX=rack.position.x+dAngle*pitchR;
-  const blocker=isRackBlockedAt(rack,gear,nextX);
-  if(blocker){
-   // Physically jam: stop both gear and rack when another part blocks the rack!
-   const bDef=partMap.get(blocker.userData.partId);
-   setMechStatus("⚠ Jammed by "+(bDef?.name||"part"),true);
-   return;
-  }
-  mechTime=nextTime;
-  rack.position.x=nextX;
-  setMechStatus("Rack & Pinion · meshed ("+Math.round(rack.position.x)+" mm)",false);
- }else if(activeMech.type==="gear-train"){
-  mechTime+=step;
-  const a=mechTime*1.8;
-  activeMech.g1.rotation.y=a;
-  const meshed=isGearMeshed(activeMech.g1,activeMech.g2,gearPitchRadius(12),gearPitchRadius(36));
-  if(meshed){
-   activeMech.g2.rotation.y=activeMech.phase2-a*(12/36);
-   setMechStatus("3:1 Gear Train · meshed (12T → 36T)",false);
-  }else{
-   setMechStatus("Gear unmeshed · drag closer to engage",true);
-  }
- }else if(activeMech.type==="compound-gearbox"){
-  mechTime+=step;
-  const a=mechTime*2.4;
-  activeMech.g1.rotation.y=a;
-  const m1=isGearMeshed(activeMech.g1,activeMech.g2,gearPitchRadius(12),gearPitchRadius(36));
-  const stage1=m1?-a*(12/36):0;
-  if(m1){activeMech.g2.rotation.y=activeMech.phase+stage1;activeMech.g3.rotation.y=stage1;}
-  const m2=m1&&isGearMeshed(activeMech.g3,activeMech.g4,gearPitchRadius(20),gearPitchRadius(36));
-  if(m2){activeMech.g4.rotation.y=activeMech.phase-stage1*(20/36);}
-  if(!m1)setMechStatus("Stage 1 unmeshed",true);
-  else if(!m2)setMechStatus("Stage 2 unmeshed",true);
-  else setMechStatus("5.4:1 Compound · both stages meshed",false);
- }else if(activeMech.type==="worm-drive"){
-  mechTime+=step;
-  const a=mechTime*3.6;
-  activeMech.worm.rotation.x=a;
-  activeMech.axle.rotation.x=a;
-  const zDist=Math.abs(activeMech.worm.position.z-activeMech.wheel.position.z);
-  const yDist=Math.abs(activeMech.worm.position.y-activeMech.wheel.position.y);
-  if(yDist<14&&Math.abs(zDist-(gearPitchRadius(36)+4.6))<9){
-   activeMech.wheel.rotation.y=-a/6;
-   setMechStatus("36:1 Worm Drive · meshed",false);
-  }else{
-   setMechStatus("Worm unmeshed · move closer to engage",true);
-  }
- }else if(activeMech.type==="wiper-crank"){
-  mechTime+=step;
-  const a=mechTime*1.9;
-  activeMech.crank.rotation.y=a;
-  const ox=activeMech.crankX+Math.cos(a)*11,oz=Math.sin(a)*11;
-  activeMech.link.position.x=ox+22;
-  activeMech.link.position.z=oz*.55;
-  activeMech.link.rotation.y=-Math.sin(a)*.24;
-  activeMech.blade.rotation.y=Math.sin(a)*.72;
- }
+ mechTime+=step;
+ const omega=activeMech.oscillate
+  ? Math.cos(mechTime*1.35)*1.8
+  : activeMech.omega;
+ const result=solver.solveStep({
+  instances,
+  motorId:activeMech.motorId,
+  motorOmega:omega,
+  dt:step,
+  physicsMode,
+  simTime:mechTime,
+ });
+ if(result?.telemetry)updateMechBanner(result.telemetry,result.warnings);
 }
 
 updateBom();detectCollisions();
