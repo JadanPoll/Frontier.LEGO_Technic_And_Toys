@@ -44,7 +44,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js"}}
 </script>
-<meta name="application-version" content="0.9.2">
+<meta name="application-version" content="0.9.3">
 <meta name="application-repository" content="JadanPoll/Frontier.LEGO_Technic_And_Toys">
 <script>
 (() => {
@@ -111,7 +111,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 <body>
 <header>
   <div class="logo">L</div><div class="title">LEGO Engineering · Workbench</div>
-  <span class="tag">A · Compose</span><a id="version" class="tag release-badge" href="https://github.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/commits/main" aria-live="polite">v0.9.2 · checking</a>
+  <span class="tag">A · Compose</span><a id="version" class="tag release-badge" href="https://github.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/commits/main" aria-live="polite">v0.9.3 · checking</a>
   <div class="spacer"></div>
   <button id="save" class="topbutton">Save model</button><button id="load" class="topbutton">Open</button><button id="diagnostics" class="topbutton">Diagnostics</button><input id="loadfile" type="file" accept=".json,application/json">
 </header>
@@ -149,7 +149,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
       <div id="selectionMeta" class="selection-meta"></div>
     </div>
     <div id="overlapPicker" class="overlap-picker" hidden></div>
-    <div class="canvasnote">Drag a part to move · empty canvas to orbit · hold overlapping parts to choose</div>
+    <div class="canvasnote">Drag a part to move on the grid · empty canvas to orbit · hold overlapping parts to choose</div>
   </section>
   <aside class="right">
     <h2>Selection</h2><div id="inspector" class="inspect-empty">Select a part in the workbench to inspect it.</div>
@@ -617,10 +617,13 @@ function planeAxes(){
 function screenMoveAxes(){
  camera.updateMatrixWorld();return [new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion),new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion)];
 }
+function snapScreenDelta(delta){
+ return new THREE.Vector3(Math.round(delta.x/pitch)*pitch,Math.round(delta.y/pitch)*pitch,Math.round(delta.z/pitch)*pitch);
+}
 function moveSelected(du,dv){
- if(!selected)return;const group=connectedComponent(selected),[right,up]=screenMoveAxes();
- for(const obj of group)obj.position.addScaledVector(right,du*pitch).addScaledVector(up,dv*pitch);
- renderInspector();recordHistory("Move");msg(group.length>1?"Moved connected assembly · "+group.length+" parts.":"Moved selected part.");
+ if(!selected)return;const group=connectedComponent(selected),[right,up]=screenMoveAxes(),delta=snapScreenDelta(right.clone().multiplyScalar(du*pitch).addScaledVector(up,dv*pitch));
+ for(const obj of group)obj.position.add(delta);
+ renderInspector();recordHistory("Move");msg(group.length>1?"Moved connected assembly · "+group.length+" parts.":"Moved selected part · grid snapped.");
 }
 function syncRotationData(obj){obj.userData.rot=obj.rotation.y;obj.userData.rotX=obj.rotation.x;obj.userData.rotZ=obj.rotation.z;}
 function rotateSelected(){
@@ -654,7 +657,7 @@ renderer.domElement.addEventListener("pointermove",e=>{
  if(holdState&&holdState.pointerId===e.pointerId&&Math.hypot(e.clientX-holdState.x,e.clientY-holdState.y)>10){clearTimeout(holdState.timer);holdState=null}
  if(dragState&&dragState.pointerId===e.pointerId){
   e.preventDefault();const p=pointerOnPlane(e,dragState.plane);if(!p)return;
-  const delta=p.clone().sub(dragState.start);
+  const delta=snapScreenDelta(p.clone().sub(dragState.start));
   for(const item of dragState.parts)item.obj.position.set(item.x+delta.x,item.y+delta.y,item.z+delta.z);
   dragState.moved=dragState.moved||delta.lengthSq()>1e-8;
   if(partMap.get(dragState.root.userData.partId)?.kind==="pin"&&!connections.some(c=>c.from.partId===dragState.root.userData.id||c.to.partId===dragState.root.userData.id))previewHole(dragState.root.position);
