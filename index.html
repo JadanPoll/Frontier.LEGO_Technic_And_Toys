@@ -153,6 +153,16 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
     schema: "frontier.lego.workbench.bootstrap.v1",
     version: document.querySelector('meta[name="application-version"]')?.content || "unknown",
     page: location.href,
+    capturedAt: new Date().toISOString(),
+    environment: {
+      userAgent: navigator.userAgent,
+      platform: navigator.platform || null,
+      online: navigator.onLine,
+      readyState: document.readyState,
+      visibility: document.visibilityState,
+      viewport: [innerWidth, innerHeight],
+      pixelRatio: devicePixelRatio,
+    },
     release: window.__LEGO_RELEASE_STATE__ ? {
       checked: !window.__LEGO_RELEASE_STATE__.error,
       commit: window.__LEGO_RELEASE_STATE__.sha || null,
@@ -167,7 +177,10 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
       url: entry.name,
       type: entry.initiatorType,
       ms: Math.round(entry.duration),
+      responseStatus: entry.responseStatus || null,
       transferBytes: entry.transferSize || 0,
+      encodedBodyBytes: entry.encodedBodySize || 0,
+      decodedBodyBytes: entry.decodedBodySize || 0,
     })),
   });
   const refresh = () => {
