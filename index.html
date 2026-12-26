@@ -46,13 +46,12 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 .note{border-top:1px solid var(--line);margin-top:15px;padding-top:12px;color:var(--muted);font-size:11px}
 .footer{display:flex;gap:6px;margin-top:18px}.footer button{flex:1;font-size:11px}
 .motion-hud{position:absolute;z-index:4;top:68px;right:12px;width:min(330px,calc(100% - 24px));padding:9px;background:#fffffff2;border:1px solid #cbd8e3;border-radius:12px;box-shadow:0 8px 26px #192d4124;color:var(--ink);font-size:11px}.motion-head,.motion-controls,.motion-foot{display:flex;align-items:center;gap:7px}.motion-controls{flex-wrap:wrap}.motion-head{justify-content:space-between;margin-bottom:7px}.motion-title{font-weight:750}.motion-hud button{padding:6px 8px;font-size:11px}.motion-hud label{display:flex;align-items:center;gap:5px;color:var(--muted);white-space:nowrap}.motion-hud input[type=range]{width:90px;accent-color:var(--blue)}.motion-foot{justify-content:space-between;margin-top:7px}.motion-hud select{font:inherit;border:1px solid var(--line);border-radius:6px;background:#fff;padding:4px;color:var(--ink)}
-.build-menu summary{display:none}.build-menu .tool-popover{position:static;display:flex;align-items:center;gap:6px;padding:0;border:0;border-radius:0;box-shadow:none;z-index:auto}
 .selection-hud{position:absolute;z-index:3;top:68px;left:12px;max-width:min(310px,calc(100% - 24px));padding:8px;background:#fffffff2;border:1px solid #cbd8e3;border-radius:11px;box-shadow:0 8px 24px #192d4120;font-size:11px}
 .selection-head,.selection-actions{display:flex;align-items:center;gap:6px}.selection-head{justify-content:space-between;margin-bottom:6px}.selection-name{font-weight:750;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.selection-hud button{padding:6px 8px;font-size:11px}.selection-hud details{position:relative}.selection-hud details>summary{list-style:none;border:1px solid var(--line);border-radius:8px;background:#fff;padding:6px 8px;cursor:pointer}.selection-hud details>summary::-webkit-details-marker{display:none}.selection-more{position:absolute;top:calc(100% + 5px);right:0;display:grid;gap:5px;padding:7px;background:white;border:1px solid var(--line);border-radius:9px;box-shadow:0 8px 22px #192d4120}.selection-meta{color:var(--muted);font-size:10px;margin-top:5px}
 .overlap-picker{position:absolute;z-index:8;width:min(250px,calc(100% - 16px));max-height:min(320px,55%);overflow:auto;padding:9px;background:#fff;border:1px solid #cbd8e3;border-radius:11px;box-shadow:0 12px 34px #192d4138}.overlap-picker strong{display:block;margin:1px 2px 7px;font-size:11px}.overlap-list{display:grid;gap:5px}.overlap-list button{text-align:left;white-space:normal}.overlap-close{margin-top:7px;width:100%;font-size:11px}
 #loadfile{display:none}.diag-dialog{width:min(680px,calc(100vw - 24px));max-height:calc(100dvh - 28px);padding:0;border:1px solid var(--line);border-radius:14px;color:var(--ink);box-shadow:0 20px 60px #14233640}.diag-dialog::backdrop{background:#17243a66;backdrop-filter:blur(2px)}.diag-body{padding:16px}.diag-title{font-weight:750;font-size:16px}.diag-status{margin:8px 0;color:var(--muted);font-size:12px}.diag-text{width:100%;height:min(48vh,360px);resize:vertical;border:1px solid var(--line);border-radius:8px;padding:10px;background:#f6f8fa;color:var(--ink);font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}.diag-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:9px;flex-wrap:wrap}
 @media(max-width:850px){main{grid-template-columns:205px minmax(280px,1fr)}.right{display:none}.toolbar{max-width:calc(100% - 20px);flex-wrap:wrap}.status{top:116px}}
-@media(max-width:560px){.part-filters{gap:4px}.part-filters button{font-size:9px;padding:5px}.build-menu summary{display:grid}.build-menu:not([open])>.tool-popover{display:none}.build-menu[open]>.tool-popover{position:fixed;left:6px;right:auto;bottom:94px;top:auto;display:grid;grid-template-columns:repeat(2,max-content);max-width:calc(100vw - 12px)}.build-menu .step-label{display:inline}.selection-hud{top:8px;right:8px;left:auto}.selection-name{max-width:128px}.selection-actions{gap:4px}.selection-hud button,.selection-hud details>summary{font-size:10px;padding:6px}.overlap-picker{max-height:45%}header{height:52px;padding:0 10px}.tag:not(.release-badge){display:none}.release-badge{font-size:11px;min-height:28px;padding:4px 7px}.topbutton{font-size:11px;padding:7px}.title{font-size:13px}main{height:calc(100dvh - 52px);grid-template-columns:132px minmax(0,1fr)}.left{padding:12px 7px}.part{grid-template-columns:1fr;text-align:center;gap:4px;padding:6px}.part.selected{padding:5px}.part svg{margin:auto}.part strong{font-size:10px}.part small{font-size:9px}.toolbar{top:auto;bottom:44px;max-width:calc(100% - 12px);overflow-x:auto;overflow-y:visible;left:6px;right:6px;transform:none;justify-content:flex-start;flex-wrap:nowrap}.tool-popover{position:fixed;right:10px;bottom:94px;top:auto}.status{top:8px;left:8px;max-width:min(250px,calc(100% - 16px))}.library-status{font-size:9px;padding:6px}.toolbar button,.toolbar select{font-size:10px;padding:7px}.toolbar select{min-height:34px;border:1px solid var(--line);border-radius:7px;background:#fff}.step-label{white-space:nowrap;font-size:10px;color:var(--muted)}.status{top:8px;left:8px;max-width:155px;font-size:10px}.canvasnote{bottom:8px;left:7px;font-size:9px}.hint{font-size:10px}}
+@media(max-width:560px){.part-filters{gap:4px}.part-filters button{font-size:9px;padding:5px}.selection-hud{top:8px;right:8px;left:auto}.selection-name{max-width:128px}.selection-actions{gap:4px}.selection-hud button,.selection-hud details>summary{font-size:10px;padding:6px}.overlap-picker{max-height:45%}header{height:52px;padding:0 10px}.tag:not(.release-badge){display:none}.release-badge{font-size:11px;min-height:28px;padding:4px 7px}.topbutton{font-size:11px;padding:7px}.title{font-size:13px}main{height:calc(100dvh - 52px);grid-template-columns:132px minmax(0,1fr)}.left{padding:12px 7px}.part{grid-template-columns:1fr;text-align:center;gap:4px;padding:6px}.part.selected{padding:5px}.part svg{margin:auto}.part strong{font-size:10px}.part small{font-size:9px}.toolbar{top:auto;bottom:44px;max-width:calc(100% - 12px);overflow-x:auto;overflow-y:visible;left:6px;right:6px;transform:none;justify-content:flex-start;flex-wrap:nowrap}.tool-popover{position:fixed;right:10px;bottom:94px;top:auto}.library-status{font-size:9px;padding:6px}.toolbar button,.toolbar select{font-size:10px;padding:7px}.toolbar select{min-height:34px;border:1px solid var(--line);border-radius:7px;background:#fff}.step-label{white-space:nowrap;font-size:10px;color:var(--muted)}.status{top:8px;left:8px;max-width:155px;font-size:10px}.canvasnote{bottom:8px;left:7px;font-size:9px}.hint{font-size:10px}}
 
 .file-actions{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}.file-actions .topbutton{border:0;border-radius:0}.file-actions .topbutton+ .topbutton{border-left:1px solid var(--line)}.diagnostic-icon{width:38px;min-width:38px;padding:6px;font-size:17px}
 .compact-pair,.stepper{display:flex;align-items:center;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}.compact-pair button,.stepper button{min-width:36px;border:0;border-radius:0;padding:7px 9px}.compact-pair button+button,.stepper>*+*{border-left:1px solid var(--line)}.stepper .step-label{min-width:46px;text-align:center;padding:0 7px;white-space:nowrap;font-size:11px;font-variant-numeric:tabular-nums}.stepper button{font-size:16px}
@@ -140,6 +139,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
     <div id="partFilters" class="part-filters" aria-label="Filter parts"></div>
     <div id="catalog" class="catalog"></div>
     <p class="hint">Choose a part, then tap the workbench to place it. LDraw geometry loads from a pinned library snapshot.</p>
+    <div id="libraryStatus" class="library-status">LDraw: loading library metadata…</div>
   </aside>
   <section class="workspace">
     <div id="viewport"></div>
@@ -159,7 +159,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
         <button id="focusSelection">Focus</button><button id="home">Reset view</button><button id="clear">Clear build</button>
       </div></details>
     </div>
-    <div id="status" class="status">Choose a part, then tap the grid to place it.</div><div id="libraryStatus" class="library-status">LDraw: loading library metadata…</div>
+    <div id="status" class="status">Choose a part, then tap the grid to place it.</div>
     <div id="motionHud" class="motion-hud" hidden>
       <div class="motion-head"><span id="motionTitle" class="motion-title">Pivot motion</span><button id="motionClear" aria-label="Remove motion" title="Remove this motion">×</button></div>
       <div class="motion-controls"><button id="motionToggle" class="primary" title="Play or pause">▶</button><label class="pose-control"><span class="visually-hidden">Pose</span><input id="motionAngle" type="range" min="-90" max="90" step="1" value="0"></label><button id="motionAddPose" title="Add this pose to the motion chain">＋</button><details id="motionSettings" class="motion-settings"><summary title="Motion range and speed">⚙</summary><div class="motion-options"><label>Range <select id="motionRange"><option value="30">±30°</option><option value="45" selected>±45°</option><option value="90">±90°</option></select></label><label>Speed <select id="motionSpeed"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div></details></div>
@@ -341,6 +341,7 @@ try {
   document.querySelector("#libraryStatus").textContent = "Could not load workbench modules · " + String(error?.message || error).slice(0, 140);
 }
 if (dependencies) {
+ try {
   const [THREE, connectorModule, buildLanguageModule, historyModule, releaseModule, orbitModule, ldrawModule] = dependencies;
   const { BEAM_THICKNESS, createConnectorSystem } = connectorModule;
   const { createBuildLanguage } = buildLanguageModule;
@@ -817,8 +818,6 @@ document.querySelector("#selectionRotate").onclick=rotateSelected;
 document.querySelectorAll("[data-rotate-axis]").forEach(button=>button.onclick=()=>{document.querySelector("#rotateAxis").value=button.dataset.rotateAxis;document.querySelectorAll("[data-rotate-axis]").forEach(axis=>axis.classList.toggle("active",axis===button));rotateSelected()});
 document.querySelector("#selectionHud").querySelectorAll("[data-move]").forEach(button=>button.onclick=()=>{const [du,dv]=button.dataset.move.split(",").map(Number);moveSelected(du,dv)});
 document.querySelector("#selectionAnimate").onclick=()=>{if(selected)toggleMotionFor(selected,selected.position.clone())};
-document.querySelector("#buildTools")?.addEventListener("toggle",e=>{if(e.currentTarget.open&&matchMedia("(max-width:560px)").matches)document.querySelector("#moreTools").open=false});
-document.querySelector("#moreTools")?.addEventListener("toggle",e=>{if(e.currentTarget.open&&matchMedia("(max-width:560px)").matches){const bt=document.querySelector("#buildTools");if(bt)bt.open=false;}});
 function hideOverlapPicker(){const picker=document.querySelector("#overlapPicker");picker.hidden=true;picker.replaceChildren()}
 function showOverlapPicker(roots,x,y){
  const picker=document.querySelector("#overlapPicker"),workspace=document.querySelector(".workspace"),bounds=workspace.getBoundingClientRect(),list=document.createElement("div");
@@ -866,7 +865,6 @@ function seedPlayground(){
 function resize(){const r=document.querySelector("#viewport").getBoundingClientRect();camera.aspect=r.width/r.height;camera.updateProjectionMatrix();renderer.setSize(r.width,r.height,false)}
 new ResizeObserver(resize).observe(document.querySelector("#viewport"));resize();setWorkPlane("XZ");updateCatalog();select(null);seedPlayground();
 initializeLDraw();initializeReleaseBadge(document.querySelector("#version"));initializeDiagnostics();window.__LEGO_WORKBENCH_READY__=true;
-if(matchMedia("(max-width:560px)").matches){const bt=document.querySelector("#buildTools");if(bt)bt.open=false;}
 
 async function initializeLDraw(){
  const loader=new LDrawLoader();loader.setPartsLibraryPath(LDRAW_ROOT);
@@ -892,7 +890,15 @@ function installLDraw(root,template){
  const old=root.children.find(o=>o.userData.schematic);if(old){root.remove(old);old.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&!Array.isArray(o.material))o.material.dispose()})}
  const visual=template.clone(true);
  // LDraw's X/Y/Z basis maps to workbench Y/Z/X; 20 LDU hole pitch maps to 22 workbench units.
- const basis=new THREE.Matrix4().set(0,0,1,0, 1,0,0,0, 0,1,0,0, 0,0,0,1);visual.applyMatrix4(basis);visual.scale.setScalar(1.1);visual.userData.ldraw=true;visual.traverse(o=>{if(o.isMesh)o.userData.root=root});root.add(visual);root.userData.ldrawLoading=false;
+ const basis=new THREE.Matrix4().set(0,0,1,0, 1,0,0,0, 0,1,0,0, 0,0,0,1);visual.applyMatrix4(basis);visual.scale.setScalar(1.1);visual.userData.ldraw=true;
+ visual.traverse(o=>{
+  if(!o.isMesh)return;
+  o.userData.root=root;
+  // Clone materials per instance so selection/collision emissive highlights never leak to sibling parts.
+  if(Array.isArray(o.material))o.material=o.material.map(m=>m?.clone?m.clone():m);
+  else if(o.material?.clone)o.material=o.material.clone();
+ });
+ root.add(visual);root.userData.ldrawLoading=false;
 }
 
 function diagnosticsReport(){
@@ -1101,6 +1107,14 @@ updateBom();detectCollisions();
 
 let previousMotionFrame=performance.now();
 function animate(now=performance.now()){requestAnimationFrame(animate);const delta=Math.min(.05,Math.max(0,(now-previousMotionFrame)/1000));previousMotionFrame=now;updateMotionPlayback(delta);updateActiveMech(delta);updatePlumbGuide();controls.update();renderer.render(scene,camera)}animate();
+ } catch (bootErr) {
+  clearTimeout(startupTimer);
+  window.__LEGO_WORKBENCH_BOOT_ERROR__ = String(bootErr?.stack || bootErr?.message || bootErr);
+  startupStatus.textContent = "Workbench error · " + String(bootErr?.message || bootErr).slice(0, 90);
+  startupStatus.style.pointerEvents = "auto";
+  startupStatus.style.cursor = "pointer";
+  startupStatus.onclick = () => document.querySelector("#diagnostics")?.click();
+ }
 }
 </script>
 </body>
