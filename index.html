@@ -34,15 +34,15 @@ button.primary:hover{background:#125fd1}
 .bom-row{display:flex;justify-content:space-between;gap:8px;padding:4px 7px;border-radius:7px;background:#f4f7fa}
 .bom-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bom-row b{color:var(--blue);font-variant-numeric:tabular-nums}
 .file-actions{display:flex;align-items:center;gap:4px}
-main{display:grid;grid-template-columns:86px minmax(0,1fr);height:calc(100dvh - 46px);min-height:420px}
-aside.left{background:#fff;border-right:1px solid var(--line);padding:8px 6px;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:6px}
-.part-filters select{width:100%;height:28px;padding:2px 4px;border:1px solid var(--line);border-radius:7px;background:#f6f9fc;color:var(--ink);font:700 10px system-ui,sans-serif}
-.catalog{display:grid;gap:5px}
-.part{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;min-height:54px;padding:4px 2px;border:1px solid transparent;border-radius:10px;background:#f5f8fb;cursor:pointer;position:relative}
-.part:hover{background:#ebf2fa;border-color:#c6d7eb}
-.part.selected{border:2px solid var(--blue);background:var(--blue-pale);box-shadow:0 2px 8px #1570ef22}
-.part svg{width:46px;height:30px;display:block}
-.part strong{font-size:9px;font-weight:750;color:#415264;line-height:1.1;text-align:center;max-width:68px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{display:grid;grid-template-columns:208px minmax(0,1fr);height:calc(100dvh - 46px);min-height:420px}
+aside.left{background:#fff;border-right:1px solid var(--line);padding:10px 9px;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:8px}
+.part-filters select{width:100%;height:32px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:#f6f9fc;color:var(--ink);font:700 11px system-ui,sans-serif}
+.catalog{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.part{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;min-height:66px;padding:6px 4px;border:1px solid #e6ecf2;border-radius:11px;background:#f7fafe;cursor:pointer;position:relative}
+.part:hover{background:#ebf3fc;border-color:#bdd1e8;transform:translateY(-1px)}
+.part.selected{border:2px solid var(--blue);background:var(--blue-pale);box-shadow:0 3px 10px #1570ef26}
+.part svg{width:54px;height:36px;display:block}
+.part strong{font-size:10px;font-weight:750;color:#2e4052;line-height:1.15;text-align:center;max-width:82px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .workspace{position:relative;min-width:0;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#fff 0,#eaf1f8 78%)}
 #viewport{position:absolute;inset:0}
 canvas{display:block;width:100%;height:100%;touch-action:none}
@@ -115,9 +115,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 @media(max-width:560px){
  .title{display:none}
- main{grid-template-columns:72px minmax(0,1fr)}
- .part{min-height:48px}
- .part svg{width:40px;height:26px}
+ main{grid-template-columns:76px minmax(0,1fr)}
+ .catalog{grid-template-columns:1fr}
+ .part{min-height:50px}
+ .part svg{width:42px;height:28px}
  .selection-hud{left:8px;bottom:8px;padding:6px}
  .direction-pad{grid-template-columns:repeat(3,30px);grid-template-rows:repeat(3,30px)}
  .direction-pad button{width:30px;height:30px;min-height:30px}
@@ -260,7 +261,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
       <select id="rotateAxis" class="visually-hidden" tabindex="-1" aria-hidden="true"><option value="y">Y</option><option value="x">X</option><option value="z">Z</option></select>
       <div id="selectionMeta" class="selection-meta"></div>
     </div>
-    <div id="mechBanner" class="mech-banner" hidden><button id="mechToggle" class="primary">❚❚</button><span id="mechReadout">Live</span></div>
+    <div id="mechBanner" class="mech-banner" hidden><button id="mechToggle" class="primary">❚❚</button><button id="mechSpeed" title="Change speed">1×</button><span id="mechReadout">Live</span></div>
     <div id="overlapPicker" class="overlap-picker" hidden></div>
   </section>
 </main>
@@ -1117,20 +1118,30 @@ function setExplode(pct){
 
 document.querySelector("#explodeSlider")?.addEventListener("input",e=>setExplode(Number(e.target.value)));
 
+var mechSpeedMul=1;
 function stopActiveMech(){
  activeMech=null;mechPlaying=false;mechTime=0;
  const banner=document.querySelector("#mechBanner");if(banner)banner.hidden=true;
 }
 function updateMechBanner(){
- const banner=document.querySelector("#mechBanner"),toggle=document.querySelector("#mechToggle"),readout=document.querySelector("#mechReadout");
+ const banner=document.querySelector("#mechBanner"),toggle=document.querySelector("#mechToggle"),spd=document.querySelector("#mechSpeed"),readout=document.querySelector("#mechReadout");
  if(!banner||!activeMech){if(banner)banner.hidden=true;return}
  banner.hidden=false;
- toggle.textContent=mechPlaying?"❚❚ Pause":"▶ Play";
+ toggle.textContent=mechPlaying?"❚❚":"▶";
+ if(spd)spd.textContent=(mechSpeedMul===.5?"½":String(mechSpeedMul))+"×";
  if(activeMech.type==="rack-pinion")readout.textContent="Rack & Pinion · 20T → ±"+Math.round(activeMech.travel)+" mm";
- else if(activeMech.type==="gear-train")readout.textContent="3:1 Gear Train · 12T → 36T (3× torque)";
+ else if(activeMech.type==="gear-train")readout.textContent="3:1 Gear Train · 12T → 36T";
+ else if(activeMech.type==="compound-gearbox")readout.textContent="5.4:1 Compound · 12→36 + 20→36";
+ else if(activeMech.type==="worm-drive")readout.textContent="36:1 Worm Drive · High Torque";
+ else if(activeMech.type==="wiper-crank")readout.textContent="Wiper Crank-Swing · 90° Arc";
 }
 document.querySelector("#mechToggle")?.addEventListener("click",()=>{
  if(!activeMech)return;mechPlaying=!mechPlaying;updateMechBanner();
+});
+document.querySelector("#mechSpeed")?.addEventListener("click",()=>{
+ const order=[1,2,.5];
+ mechSpeedMul=order[(order.indexOf(mechSpeedMul)+1)%order.length];
+ updateMechBanner();
 });
 
 function loadPreset(name){
@@ -1142,14 +1153,14 @@ function loadPreset(name){
 
  if(name==="rack-pinion"){
   assemblyName="Rack & Pinion Drive";
-  const beam=makeInstance(partMap.get("32524.dat"),0,0,0,{step:0,y:0});
-  const pin=makeInstance(partMap.get("3705.dat"),0,0,0,{step:0,y:0});
+  makeInstance(partMap.get("32524.dat"),0,0,0,{step:0,y:0});
+  makeInstance(partMap.get("3705.dat"),0,0,0,{step:0,y:0});
   const gear=makeInstance(partMap.get("32269.dat"),0,0,0,{step:1,y:22});
   const rack=makeInstance(partMap.get("32132.dat"),0,34,0,{step:1,y:22});
   activeMech={type:"rack-pinion",gear,rack,baseRackX:0,travel:42};
   mechPlaying=true;mechTime=0;
   camera.position.set(110,145,175);controls.target.set(0,14,10);
-  msg("Preset loaded · live Rack & Pinion drive!");
+  msg("Rack & Pinion · rotation → linear!");
  }else if(name==="gear-train"){
   assemblyName="3:1 Spur Gear Train";
   makeInstance(partMap.get("32524.dat"),0,0,0,{step:0,y:0});
@@ -1158,7 +1169,41 @@ function loadPreset(name){
   activeMech={type:"gear-train",g1,g2};
   mechPlaying=true;mechTime=0;
   camera.position.set(115,135,170);controls.target.set(0,15,0);
-  msg("Preset loaded · live 3:1 Gear Train (12T → 36T)!");
+  msg("3:1 Gear Train · 12T → 36T");
+ }else if(name==="compound-gearbox"){
+  assemblyName="5.4:1 Compound Gearbox";
+  makeInstance(partMap.get("32525.dat"),0,0,0,{step:0,y:0});
+  makeInstance(partMap.get("3707.dat"),-62,0,0,{step:0,y:0});
+  makeInstance(partMap.get("3707.dat"),-10,0,0,{step:0,y:0});
+  makeInstance(partMap.get("3707.dat"),52,0,0,{step:0,y:0});
+  const g1=makeInstance(partMap.get("32270.dat"),-62,0,0,{step:1,y:20});
+  const g2=makeInstance(partMap.get("32498.dat"),-10,0,0,{step:1,y:20});
+  const g3=makeInstance(partMap.get("32269.dat"),-10,0,0,{step:2,y:34});
+  const g4=makeInstance(partMap.get("32498.dat"),52,0,0,{step:2,y:34});
+  activeMech={type:"compound-gearbox",g1,g2,g3,g4};
+  mechPlaying=true;mechTime=0;
+  camera.position.set(135,155,215);controls.target.set(-5,20,0);
+  msg("Compound Gearbox · 5.4:1 reduction!");
+ }else if(name==="worm-drive"){
+  assemblyName="36:1 Worm Drive";
+  makeInstance(partMap.get("32524.dat"),0,0,0,{step:0,y:0});
+  const worm=makeInstance(partMap.get("4716.dat"),0,44,0,{step:1,y:26,rotation:[0,0,Math.PI/2]});
+  const axle=makeInstance(partMap.get("3707.dat"),0,44,0,{step:1,y:26,rotation:[0,0,Math.PI/2]});
+  const wheel=makeInstance(partMap.get("32498.dat"),0,0,0,{step:2,y:22});
+  activeMech={type:"worm-drive",worm,axle,wheel};
+  mechPlaying=true;mechTime=0;
+  camera.position.set(125,135,180);controls.target.set(0,18,16);
+  msg("Worm Drive · 36:1 self-locking torque!");
+ }else if(name==="wiper-crank"){
+  assemblyName="Wiper Crank-Swing";
+  makeInstance(partMap.get("40490.dat"),0,0,0,{step:0,y:0});
+  const crank=makeInstance(partMap.get("32270.dat"),-38,0,0,{step:1,y:20});
+  const link=makeInstance(partMap.get("32523.dat"),-16,0,0,{step:1,y:32});
+  const blade=makeInstance(partMap.get("32316.dat"),38,0,0,{step:2,y:20});
+  activeMech={type:"wiper-crank",crank,link,blade};
+  mechPlaying=true;mechTime=0;
+  camera.position.set(125,145,195);controls.target.set(0,18,0);
+  msg("Wiper Crank-Swing · smooth arc!");
  }else if(name==="hinge-arm"){
   assemblyName="Twin-Beam Hinge Arm";
   const b1=makeInstance(partMap.get("32316.dat"),0,0,0,{step:0,y:0});
@@ -1167,12 +1212,12 @@ function loadPreset(name){
   connections.push({id:"connection-hinge-arm",type:"pin-through-hole",from:{partId:pin.userData.id,port:"shaft",offset:.5*BEAM_THICKNESS/pitch},to:{partId:b2.userData.id,port:"hole:3"},mobility:"fixed"});
   select(b2);toggleMotionFor(b2,b2.position.clone());
   camera.position.set(125,140,170);controls.target.set(0,14,0);
-  msg("Preset loaded · live Twin-Beam Hinge!");
+  msg("Twin-Beam Hinge live!");
  }else{
   assemblyName="Untitled build";
   makeInstance(partMap.get("32316.dat"),0,0,0,{step:0});
   makeInstance(partMap.get("2780.dat"),0,pitch,0,{step:1});
-  msg("Starter Pinned Beam loaded.");
+  msg("Pinned Beam ready.");
  }
  currentStep=instances.reduce((max,o)=>Math.max(max,o.userData.step),0);
  updateCatalog();renderMotionHud();refreshStepControls();updateBom();detectCollisions();updateMechBanner();
@@ -1183,16 +1228,36 @@ document.querySelectorAll("[data-preset]").forEach(btn=>btn.onclick=()=>loadPres
 
 function updateActiveMech(delta){
  if(!activeMech||!mechPlaying||explodeAmount>0.01)return;
- mechTime+=delta;
+ mechTime+=delta*mechSpeedMul;
  if(activeMech.type==="rack-pinion"){
   const s=Math.sin(mechTime*1.35);
-  const angle=s*1.6;
-  activeMech.gear.rotation.y=angle;
+  activeMech.gear.rotation.y=s*1.6;
   activeMech.rack.position.x=activeMech.baseRackX-s*activeMech.travel;
  }else if(activeMech.type==="gear-train"){
-  const angle=mechTime*1.8;
-  activeMech.g1.rotation.y=angle;
-  activeMech.g2.rotation.y=-angle*(12/36);
+  const a=mechTime*1.8;
+  activeMech.g1.rotation.y=a;
+  activeMech.g2.rotation.y=-a*(12/36);
+ }else if(activeMech.type==="compound-gearbox"){
+  const a=mechTime*2.4;
+  const stage1=-a*(12/36);
+  const stage2=-stage1*(20/36);
+  activeMech.g1.rotation.y=a;
+  activeMech.g2.rotation.y=stage1;
+  activeMech.g3.rotation.y=stage1;
+  activeMech.g4.rotation.y=stage2;
+ }else if(activeMech.type==="worm-drive"){
+  const a=mechTime*3.6;
+  activeMech.worm.rotation.x=a;
+  activeMech.axle.rotation.x=a;
+  activeMech.wheel.rotation.y=a/36*6;
+ }else if(activeMech.type==="wiper-crank"){
+  const a=mechTime*1.9;
+  activeMech.crank.rotation.y=a;
+  const ox=-38+Math.cos(a)*14,oz=Math.sin(a)*14;
+  activeMech.link.position.x=ox+22;
+  activeMech.link.position.z=oz*.45;
+  activeMech.link.rotation.y=-Math.sin(a)*.25;
+  activeMech.blade.rotation.y=Math.sin(a)*.78;
  }
 }
 
