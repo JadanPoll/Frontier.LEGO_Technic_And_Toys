@@ -817,8 +817,8 @@ document.querySelector("#selectionRotate").onclick=rotateSelected;
 document.querySelectorAll("[data-rotate-axis]").forEach(button=>button.onclick=()=>{document.querySelector("#rotateAxis").value=button.dataset.rotateAxis;document.querySelectorAll("[data-rotate-axis]").forEach(axis=>axis.classList.toggle("active",axis===button));rotateSelected()});
 document.querySelector("#selectionHud").querySelectorAll("[data-move]").forEach(button=>button.onclick=()=>{const [du,dv]=button.dataset.move.split(",").map(Number);moveSelected(du,dv)});
 document.querySelector("#selectionAnimate").onclick=()=>{if(selected)toggleMotionFor(selected,selected.position.clone())};
-document.querySelector("#buildTools").addEventListener("toggle",e=>{if(e.currentTarget.open&&matchMedia("(max-width:560px)").matches)document.querySelector("#moreTools").open=false});
-document.querySelector("#moreTools").addEventListener("toggle",e=>{if(e.currentTarget.open&&matchMedia("(max-width:560px)").matches)document.querySelector("#buildTools").open=false});
+document.querySelector("#buildTools")?.addEventListener("toggle",e=>{if(e.currentTarget.open&&matchMedia("(max-width:560px)").matches)document.querySelector("#moreTools").open=false});
+document.querySelector("#moreTools")?.addEventListener("toggle",e=>{if(e.currentTarget.open&&matchMedia("(max-width:560px)").matches){const bt=document.querySelector("#buildTools");if(bt)bt.open=false;}});
 function hideOverlapPicker(){const picker=document.querySelector("#overlapPicker");picker.hidden=true;picker.replaceChildren()}
 function showOverlapPicker(roots,x,y){
  const picker=document.querySelector("#overlapPicker"),workspace=document.querySelector(".workspace"),bounds=workspace.getBoundingClientRect(),list=document.createElement("div");
