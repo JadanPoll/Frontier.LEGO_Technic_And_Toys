@@ -220,21 +220,26 @@ try {
     ? "https://raw.githack.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/" + revision + "/"
     : "./";
   const moduleNames = ["three", "connectors.js", "build-language.js", "history.js", "release.js", "OrbitControls.js", "LDrawLoader.js", "LDrawConditionalLineMaterial.js"];
-  window.__LEGO_IMPORT_RESULTS__ = moduleNames.map((module) => ({ module, state: "loading", source: null, error: null }));
-  const recordImport = (module, state, source, error = null) => {
+  window.__LEGO_IMPORT_RESULTS__ = moduleNames.map((module) => ({ module, state: "loading", source: null, url: null, error: null }));
+  const recordImport = (module, state, source, url, error = null) => {
     const index = window.__LEGO_IMPORT_RESULTS__.findIndex((row) => row.module === module);
-    if (index >= 0) window.__LEGO_IMPORT_RESULTS__[index] = { module, state, source, error };
+    if (index >= 0) window.__LEGO_IMPORT_RESULTS__[index] = { module, state, source, url, error };
   };
   const moduleSources = {};
+  const moduleUrls = {};
   const importProjectModule = async (path) => {
+    const primaryUrl = sourceRoot + path;
+    moduleUrls[path] = primaryUrl;
     try {
-      const module = await import(sourceRoot + path);
+      const module = await import(primaryUrl);
       moduleSources[path] = revision ? "jsDelivr" : "page-relative";
       return module;
     } catch (primaryError) {
       if (!revision) throw new Error(path + " via page-relative import: " + String(primaryError?.message || primaryError));
+      const fallbackUrl = fallbackRoot + path;
+      moduleUrls[path] = fallbackUrl;
       try {
-        const module = await import(fallbackRoot + path);
+        const module = await import(fallbackUrl);
         moduleSources[path] = "raw.githack fallback";
         return module;
       } catch (fallbackError) {
@@ -244,27 +249,33 @@ try {
       }
     }
   };
+  const threeRoot = "https://cdn.jsdelivr.net/npm/three@0.162.0/";
   const moduleLoads = [
-    ["three", () => import("three")],
-    ["connectors.js", () => importProjectModule("connectors.js")],
-    ["build-language.js", () => importProjectModule("build-language.js")],
-    ["history.js", () => importProjectModule("history.js")],
-    ["release.js", () => importProjectModule("release.js")],
-    ["OrbitControls.js", () => import("https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/controls/OrbitControls.js")],
-    ["LDrawLoader.js", () => import("https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/loaders/LDrawLoader.js")],
-    ["LDrawConditionalLineMaterial.js", () => import("https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/materials/LDrawConditionalLineMaterial.js")],
+    ["three", "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js", ["Scene", "WebGLRenderer"], () => import("three")],
+    ["connectors.js", sourceRoot + "connectors.js", ["createConnectorSystem", "BEAM_THICKNESS"], () => importProjectModule("connectors.js")],
+    ["build-language.js", sourceRoot + "build-language.js", ["createBuildLanguage"], () => importProjectModule("build-language.js")],
+    ["history.js", sourceRoot + "history.js", ["createHistory"], () => importProjectModule("history.js")],
+    ["release.js", sourceRoot + "release.js", ["APP_VERSION", "buildCommit", "initializeReleaseBadge"], () => importProjectModule("release.js")],
+    ["OrbitControls.js", threeRoot + "examples/jsm/controls/OrbitControls.js", ["OrbitControls"], () => import(threeRoot + "examples/jsm/controls/OrbitControls.js")],
+    ["LDrawLoader.js", threeRoot + "examples/jsm/loaders/LDrawLoader.js", ["LDrawLoader"], () => import(threeRoot + "examples/jsm/loaders/LDrawLoader.js")],
+    ["LDrawConditionalLineMaterial.js", threeRoot + "examples/jsm/materials/LDrawConditionalLineMaterial.js", ["LDrawConditionalLineMaterial"], () => import(threeRoot + "examples/jsm/materials/LDrawConditionalLineMaterial.js")],
   ];
-  const results = await Promise.allSettled(moduleLoads.map(async ([name, load]) => {
+  for (const [name, url] of moduleLoads) moduleUrls[name] = url;
+  const results = await Promise.allSettled(moduleLoads.map(async ([name, url, requiredExports, load]) => {
     try {
       const module = await load();
-      recordImport(name, "ready", moduleSources[name] || "jsDelivr");
+      const missing = requiredExports.filter((key) => !(key in module));
+      if (missing.length) throw new Error("Expected exports missing: " + missing.join(", "));
+      recordImport(name, "ready", moduleSources[name] || "jsDelivr", moduleUrls[name] || url);
       return module;
     } catch (error) {
-      recordImport(name, "failed", moduleSources[name] || "jsDelivr", String(error?.message || error));
-      throw error;
+      const source = moduleSources[name] || "jsDelivr";
+      const failedUrl = moduleUrls[name] || url;
+      recordImport(name, "failed", source, failedUrl, String(error?.message || error));
+      throw new Error(name + " from " + failedUrl + ": " + String(error?.message || error));
     }
   }));
-  const failures = window.__LEGO_IMPORT_RESULTS__.filter((result) => result.state === "rejected");
+  const failures = window.__LEGO_IMPORT_RESULTS__.filter((result) => result.state === "failed");
   if (failures.length) throw new Error(failures.map((result) => result.module + ": " + result.error).join(" · "));
   dependencies = results.map((result) => result.value);
 } catch (error) {
