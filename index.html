@@ -387,7 +387,7 @@ function makeInstance(def,x,z,rot=0,opts={}){
 }
 function setSelected(root){
  selected=root;for(const obj of instances){obj.traverse(o=>{if(o.isMesh){o.material.emissive?.setHex(obj===root?0x18304a:0x000000);o.material.emissiveIntensity=obj===root?.22:0}})}
- renderInspector();if(root){const found=motionTracks.find(m=>m.partId===root.userData.id);if(found)activeMotionId=found.id}renderMotionHud();document.querySelectorAll(".part").forEach(el=>el.classList.toggle("selected",el.dataset.id===placing))
+ renderInspector();if(root){const found=motionForRoot(root);if(found)activeMotionId=found.id}renderMotionHud();document.querySelectorAll(".part").forEach(el=>el.classList.toggle("selected",el.dataset.id===placing))
 }
 function select(root){setSelected(root)}
 let history;
@@ -517,7 +517,7 @@ function movingAssembly(root,pivotPartId){
 function serializedMotions(){return motionTracks.map(m=>({id:m.id,partId:m.partId,pivotPartId:m.pivotPartId||null,pivot:[...m.pivot],axis:[...m.axis],base:m.base.map(p=>({id:p.id,position:[...p.position],quaternion:[...p.quaternion]})),frames:[...m.frames],range:m.range,speed:m.speed,label:m.label,currentAngle:m.currentAngle,elapsed:m.elapsed}))}
 function restoreMotionData(items){
  if(!Array.isArray(items))return [];
- return items.filter(m=>m&&typeof m.id==="string"&&typeof m.partId==="string"&&Array.isArray(m.pivot)&&m.pivot.length===3&&m.pivot.every(Number.isFinite)&&Array.isArray(m.axis)&&m.axis.length===3&&m.axis.every(Number.isFinite)&&Array.isArray(m.base)&&m.base.length&&Array.isArray(m.frames)&&m.frames.length>=2&&m.frames.length<=16)
+ return items.filter(m=>m&&typeof m.id==="string"&&typeof m.partId==="string"&&Array.isArray(m.pivot)&&m.pivot.length===3&&m.pivot.every(Number.isFinite)&&Array.isArray(m.axis)&&m.axis.length===3&&m.axis.every(Number.isFinite)&&new THREE.Vector3(...m.axis).lengthSq()>1e-8&&Array.isArray(m.base)&&m.base.length&&Array.isArray(m.frames)&&m.frames.length>=2&&m.frames.length<=16)
   .map(m=>({id:m.id,partId:m.partId,pivot:[...m.pivot],axis:new THREE.Vector3(...m.axis).normalize().toArray(),base:m.base.filter(p=>instances.some(o=>o.userData.id===p.id)&&Array.isArray(p.position)&&p.position.length===3&&p.position.every(Number.isFinite)&&Array.isArray(p.quaternion)&&p.quaternion.length===4&&p.quaternion.every(Number.isFinite)).map(p=>({id:p.id,position:[...p.position],quaternion:[...p.quaternion]})),frames:m.frames.filter(Number.isFinite).map(a=>THREE.MathUtils.clamp(a,-90,90)),range:[30,45,90].includes(Number(m.range))?Number(m.range):45,speed:[.5,1,2].includes(Number(m.speed))?Number(m.speed):1,label:String(m.label||"Pivot motion"),pivotPartId:typeof m.pivotPartId==="string"?m.pivotPartId:null,playing:false,elapsed:Number.isFinite(m.elapsed)?Math.max(0,m.elapsed):0,currentAngle:Number.isFinite(m.currentAngle)?THREE.MathUtils.clamp(m.currentAngle,-90,90):0}))
   .filter(m=>m.base.length&&m.frames.length>=2&&instances.some(o=>o.userData.id===m.partId));
 }
@@ -719,7 +719,7 @@ function installLDraw(root,template){
 }
 
 function diagnosticsReport(){
- return {application:"Frontier LEGO Engineering Workbench",version:APP_VERSION,page:location.href,buildCommit:buildCommit(),library:{name:"gkjohnson/ldraw-parts-library",commit:LDRAW_SHA,state:window.ldrawState||"loading",error:window.ldrawError||null},model:{parts:instances.length,connections:connections.length,selected:selected?.userData.id||null,placing,currentStep,sequencePreview,previewStepIndex,workPlane,history:(()=>{const state=history.state();return {entries:state.length,cursor:state.cursor,canUndo:state.canUndo,canRedo:state.canRedo}})()},viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio},imports:window.__LEGO_IMPORT_RESULTS__||[],recentErrors};
+ return {application:"Frontier LEGO Engineering Workbench",version:APP_VERSION,page:location.href,buildCommit:buildCommit(),library:{name:"gkjohnson/ldraw-parts-library",commit:LDRAW_SHA,state:window.ldrawState||"loading",error:window.ldrawError||null},model:{parts:instances.length,connections:connections.length,motions:motionTracks.map(m=>({partId:m.partId,pivotPartId:m.pivotPartId||null,playing:m.playing,poses:m.frames.length,range:m.range,speed:m.speed,currentAngle:Math.round(m.currentAngle)})),activeMotionId,selected:selected?.userData.id||null,placing,currentStep,sequencePreview,previewStepIndex,workPlane,history:(()=>{const state=history.state();return {entries:state.length,cursor:state.cursor,canUndo:state.canUndo,canRedo:state.canRedo}})()},viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio},imports:window.__LEGO_IMPORT_RESULTS__||[],recentErrors};
 }
 function initializeDiagnostics(){
  const d=document.querySelector("#diagDialog"),ta=document.querySelector("#diagText"),status=document.querySelector("#diagStatus");
