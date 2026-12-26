@@ -402,7 +402,7 @@ function gearGeometry(teeth,thickness=9){
 function rackGeometry(holes){
  const length=(holes-1)*pitch+16,width=16,shape=new THREE.Shape(),toothHeight=5,teeth=holes*2,step=length/teeth;
  shape.moveTo(-length/2,-width/2);shape.lineTo(length/2,-width/2);shape.lineTo(length/2,width/2);
- for(let i=teeth;i>=0;i--){const x=length/2-i*step;shape.lineTo(x-step*.22,width/2+toothHeight);shape.lineTo(x-step*.72,width/2+toothHeight);shape.lineTo(x-step,width/2)}
+ for(let i=teeth-1;i>=0;i--){const x=-length/2+i*step;shape.lineTo(x+step,width/2);shape.lineTo(x+step*.68,width/2+toothHeight);shape.lineTo(x+step*.32,width/2+toothHeight);shape.lineTo(x,width/2)}
  shape.lineTo(-length/2,-width/2);
  for(let i=0;i<holes;i++){const h=new THREE.Path();h.absarc((i-(holes-1)/2)*pitch,0,4.2,0,Math.PI*2,true);shape.holes.push(h)}
  return new THREE.ExtrudeGeometry(shape,{depth:BEAM_THICKNESS,bevelEnabled:false,curveSegments:12});
