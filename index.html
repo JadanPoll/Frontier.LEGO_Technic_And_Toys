@@ -41,11 +41,17 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 #loadfile{display:none}.diag-dialog{width:min(680px,calc(100vw - 24px));max-height:calc(100dvh - 28px);padding:0;border:1px solid var(--line);border-radius:14px;color:var(--ink);box-shadow:0 20px 60px #14233640}.diag-dialog::backdrop{background:#17243a66;backdrop-filter:blur(2px)}.diag-body{padding:16px}.diag-title{font-weight:750;font-size:16px}.diag-status{margin:8px 0;color:var(--muted);font-size:12px}.diag-text{width:100%;height:min(48vh,360px);resize:vertical;border:1px solid var(--line);border-radius:8px;padding:10px;background:#f6f8fa;color:var(--ink);font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}.diag-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:9px;flex-wrap:wrap}
 @media(max-width:850px){main{grid-template-columns:205px minmax(280px,1fr)}.right{display:none}.toolbar{max-width:calc(100% - 20px);flex-wrap:wrap}.status{top:116px}}
 @media(max-width:560px){.part-filters{gap:4px}.part-filters button{font-size:9px;padding:5px}.build-menu summary{display:grid}.build-menu:not([open])>.tool-popover{display:none}.build-menu[open]>.tool-popover{position:fixed;left:6px;right:auto;bottom:94px;top:auto;display:grid;grid-template-columns:repeat(2,max-content);max-width:calc(100vw - 12px)}.build-menu .step-label{display:inline}.selection-hud{top:8px;right:8px;left:auto}.selection-name{max-width:128px}.selection-actions{gap:4px}.selection-hud button,.selection-hud details>summary{font-size:10px;padding:6px}.overlap-picker{max-height:45%}header{height:52px;padding:0 10px}.tag:not(.release-badge){display:none}.release-badge{font-size:11px;min-height:28px;padding:4px 7px}.topbutton{font-size:11px;padding:7px}.title{font-size:13px}main{height:calc(100dvh - 52px);grid-template-columns:132px minmax(0,1fr)}.left{padding:12px 7px}.part{grid-template-columns:1fr;text-align:center;gap:4px;padding:6px}.part.selected{padding:5px}.part svg{margin:auto}.part strong{font-size:10px}.part small{font-size:9px}.toolbar{top:auto;bottom:44px;max-width:calc(100% - 12px);overflow-x:auto;overflow-y:visible;left:6px;right:6px;transform:none;justify-content:flex-start;flex-wrap:nowrap}.tool-popover{position:fixed;right:10px;bottom:94px;top:auto}.status{top:8px;left:8px;max-width:min(250px,calc(100% - 16px))}.library-status{font-size:9px;padding:6px}.toolbar button,.toolbar select{font-size:10px;padding:7px}.toolbar select{min-height:34px;border:1px solid var(--line);border-radius:7px;background:#fff}.step-label{white-space:nowrap;font-size:10px;color:var(--muted)}.status{top:8px;left:8px;max-width:155px;font-size:10px}.canvasnote{bottom:8px;left:7px;font-size:9px}.hint{font-size:10px}}
+
+.file-actions{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}.file-actions .topbutton{border:0;border-radius:0}.file-actions .topbutton+ .topbutton{border-left:1px solid var(--line)}.diagnostic-icon{width:38px;min-width:38px;padding:6px;font-size:17px}
+.compact-pair,.stepper{display:flex;align-items:center;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}.compact-pair button,.stepper button{min-width:36px;border:0;border-radius:0;padding:7px 9px}.compact-pair button+button,.stepper>*+*{border-left:1px solid var(--line)}.stepper .step-label{min-width:26px;text-align:center;padding:0 5px}.stepper button{font-size:16px}
+.direction-pad{display:grid;grid-template-columns:repeat(3,40px);grid-template-rows:repeat(3,40px);gap:2px;flex:none}.direction-pad button{width:40px;height:40px;padding:0;font-size:18px;border-radius:8px;touch-action:manipulation}.pad-up{grid-column:2;grid-row:1}.pad-left{grid-column:1;grid-row:2}.pad-mark{grid-column:2;grid-row:2;display:grid;place-items:center;color:#9aa8b5;font-size:16px}.pad-right{grid-column:3;grid-row:2}.pad-down{grid-column:2;grid-row:3}.selection-body{display:flex;align-items:center;gap:8px}.selection-tools{display:grid;grid-template-columns:auto auto;align-items:center;gap:5px}.selection-tools>button{white-space:nowrap}.rotate-control{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}.rotate-control button{min-width:31px;height:34px;padding:0 7px;border:0;border-radius:0}.rotate-control button+button{border-left:1px solid var(--line)}.rotate-control button.active{background:var(--blue-pale);color:#084fa9}.selection-more{min-width:100px}.selection-hud{max-width:min(330px,calc(100% - 24px))}.selection-hud details>summary{min-width:36px;text-align:center;font-weight:700;letter-spacing:1px}
+.motion-settings{position:relative}.motion-settings>summary{list-style:none;width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--line);border-radius:7px;background:#fff;cursor:pointer;font-size:16px}.motion-settings>summary::-webkit-details-marker{display:none}.motion-options{position:absolute;right:0;top:calc(100% + 6px);display:grid;gap:6px;padding:8px;background:#fff;border:1px solid var(--line);border-radius:9px;box-shadow:0 7px 20px #192d4124;z-index:5}.motion-options label{justify-content:space-between}.motion-options select{min-height:30px}.pose-control{flex:1;min-width:60px}.motion-hud input[type=range]{width:100%;min-width:60px}.motion-foot{font-size:10px}.part-filters select{width:100%;height:34px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:inherit}.part{grid-template-columns:38px minmax(0,1fr);min-height:44px;padding:5px 7px;gap:7px}.part.selected{padding:4px 6px}.part svg{width:36px;height:30px}.part strong{font-size:11px;line-height:1.2}.detail-text{margin-top:4px;color:var(--muted);font-size:11px}.visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+@media(max-width:560px){.selection-body{gap:5px}.direction-pad{grid-template-columns:repeat(3,36px);grid-template-rows:repeat(3,36px)}.direction-pad button{width:36px;height:36px}.selection-tools{gap:4px}.rotate-control button{min-width:27px;height:32px;padding:0 5px}.selection-hud{max-width:min(290px,calc(100% - 16px))}.part{grid-template-columns:1fr;text-align:center;gap:3px;padding:5px 3px;min-height:48px}.part.selected{padding:4px 2px}.part svg{margin:auto}.part strong{font-size:10px}.part small{display:none}.motion-hud{width:min(290px,calc(100% - 16px))}.file-actions .topbutton{padding:7px 8px}.stepper .step-label{display:inline}}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js"}}
 </script>
-<meta name="application-version" content="0.10.0">
+<meta name="application-version" content="0.11.0">
 <meta name="application-repository" content="JadanPoll/Frontier.LEGO_Technic_And_Toys">
 <script>
 (() => {
@@ -112,9 +118,9 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
 <body>
 <header>
   <div class="logo">L</div><div class="title">LEGO Engineering · Workbench</div>
-  <span class="tag">A · Compose</span><a id="version" class="tag release-badge" href="https://github.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/commits/main" aria-live="polite">v0.10.0 · checking</a>
+  <span class="tag">A · Compose</span><a id="version" class="tag release-badge" href="https://github.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/commits/main" aria-live="polite">v0.11.0 · checking</a>
   <div class="spacer"></div>
-  <button id="save" class="topbutton">Save model</button><button id="load" class="topbutton">Open</button><button id="diagnostics" class="topbutton">Diagnostics</button><input id="loadfile" type="file" accept=".json,application/json">
+  <div class="file-actions"><button id="save" class="topbutton" title="Save model">↓ Save</button><button id="load" class="topbutton" title="Open model">↗ Open</button></div><button id="diagnostics" class="topbutton diagnostic-icon" title="Workbench diagnostics" aria-label="Workbench diagnostics">ⓘ</button><input id="loadfile" type="file" accept=".json,application/json">
 </header>
 <main>
   <aside class="left">
@@ -122,36 +128,30 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#687989;ma
     <div id="partFilters" class="part-filters" aria-label="Filter parts"></div>
     <div id="catalog" class="catalog"></div>
     <p class="hint">Choose a part, then tap the workbench to place it. LDraw geometry loads from a pinned library snapshot.</p>
-    <div class="footer"><button id="clear">Clear build</button></div>
   </aside>
   <section class="workspace">
     <div id="viewport"></div>
     <div class="toolbar">
-      <button id="selectTool" class="active">Select</button>
-      <button id="undo" disabled title="Undo">↶</button><button id="redo" disabled title="Redo">↷</button>
-      <details id="buildTools" class="tool-menu build-menu" open><summary>Build</summary><div class="tool-popover">
-        <button id="stepPrev" title="Previous build step">Step ‹</button><span id="stepLabel" class="step-label">Step 1</span><button id="stepNext" title="Next build step">Step ›</button><button id="stepPreview">Preview</button>
-      </div></details>
+      <button id="selectTool" class="active" title="Select or place">⌖</button>
+      <span class="compact-pair" aria-label="Build history"><button id="undo" disabled title="Undo">↶</button><button id="redo" disabled title="Redo">↷</button></span>
+      <span class="stepper" aria-label="Build steps"><button id="stepPrev" title="Previous step">‹</button><span id="stepLabel" class="step-label">1</span><button id="stepNext" title="Next step">›</button><button id="stepPreview" title="Preview build sequence">▤</button></span>
       <details id="moreTools" class="tool-menu"><summary>Tools</summary><div class="tool-popover">
         <label>Plane <select id="workPlane" aria-label="Work plane"><option value="XZ">XZ plane</option><option value="XY">XY plane</option><option value="YZ">YZ plane</option></select></label>
-        <label>Rotate around <select id="rotateAxis" aria-label="Rotation axis"><option value="y">Y axis</option><option value="x">X axis</option><option value="z">Z axis</option></select></label>
-        <button id="rotate">Rotate 90°</button><button id="duplicate">Duplicate</button>
-        <button id="delete">Delete</button><button id="focusSelection">Focus</button><button id="home">Reset view</button>
+        <button id="focusSelection">Focus</button><button id="home">Reset view</button><button id="clear">Clear build</button>
       </div></details>
     </div>
     <div id="status" class="status">Choose a part, then tap the grid to place it.</div><div id="libraryStatus" class="library-status">LDraw: loading library metadata…</div>
     <div id="motionHud" class="motion-hud" hidden>
       <div class="motion-head"><span id="motionTitle" class="motion-title">Pivot motion</span><button id="motionClear" aria-label="Remove motion" title="Remove this motion">×</button></div>
-      <div class="motion-controls"><button id="motionToggle" class="primary" title="Play or pause">▶</button><label>Pose <input id="motionAngle" type="range" min="-90" max="90" step="1" value="0"></label><button id="motionAddPose" title="Add this pose to the motion chain">+ Pose</button></div>
-      <div class="motion-foot"><label>Range <select id="motionRange"><option value="30">±30°</option><option value="45" selected>±45°</option><option value="90">±90°</option></select></label><label>Speed <select id="motionSpeed"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></div>
+      <div class="motion-controls"><button id="motionToggle" class="primary" title="Play or pause">▶</button><label class="pose-control"><span class="visually-hidden">Pose</span><input id="motionAngle" type="range" min="-90" max="90" step="1" value="0"></label><button id="motionAddPose" title="Add this pose to the motion chain">＋</button><details id="motionSettings" class="motion-settings"><summary title="Motion range and speed">⚙</summary><div class="motion-options"><label>Range <select id="motionRange"><option value="30">±30°</option><option value="45" selected>±45°</option><option value="90">±90°</option></select></label><label>Speed <select id="motionSpeed"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div></details></div>
+      <div class="motion-foot"><span id="motionFrameCount"></span><span>Drag the pose to set an angle</span></div>
     </div>
     <div id="selectionHud" class="selection-hud" hidden>
       <div class="selection-head"><span id="selectionName" class="selection-name"></span><button id="selectionClose" title="Deselect" aria-label="Deselect">×</button></div>
-      <div class="selection-actions"><button id="selectionRotate">Rotate</button><button id="selectionAnimate" class="primary">Animate</button><details><summary>More</summary><div class="selection-more"><button id="selectionDuplicate">Duplicate</button><button id="selectionDelete">Delete</button></div></details></div>
-      <div id="selectionMeta" class="selection-meta"></div>
+      <div class="selection-body"><div class="direction-pad" aria-label="Move selected part, snapped to grid"><button class="pad-up" data-move="0,1" title="Move up">↑</button><button class="pad-left" data-move="-1,0" title="Move left">←</button><span class="pad-mark" aria-hidden="true">✥</span><button class="pad-right" data-move="1,0" title="Move right">→</button><button class="pad-down" data-move="0,-1" title="Move down">↓</button></div><div class="selection-tools"><div class="rotate-control" aria-label="Rotate selected part"><button data-rotate-axis="x" title="Rotate around X">X</button><button data-rotate-axis="y" class="active" title="Rotate around Y">Y</button><button data-rotate-axis="z" title="Rotate around Z">Z</button><button id="selectionRotate" title="Rotate 90 degrees">↻</button></div><button id="selectionAnimate" class="primary" title="Preview pivot motion">▶ Animate</button><details><summary>•••</summary><div class="selection-more"><button id="duplicate">Duplicate</button><button id="delete">Delete</button></div></details></div></div><select id="rotateAxis" class="visually-hidden" tabindex="-1" aria-hidden="true"><option value="y">Y</option><option value="x">X</option><option value="z">Z</option></select><div id="selectionMeta" class="selection-meta"></div>
     </div>
     <div id="overlapPicker" class="overlap-picker" hidden></div>
-    <div class="canvasnote">Drag a part to move on the grid · empty canvas to orbit · hold overlapping parts to choose</div>
+    <div class="canvasnote">↕ Move snaps to grid · empty canvas orbits · hold to choose overlaps</div>
   </section>
   <aside class="right">
     <h2>Selection</h2><div id="inspector" class="inspect-empty">Select a part in the workbench to inspect it.</div>
@@ -521,9 +521,7 @@ function renderInspector(){
   const isFrom=c.from.partId===selected.userData.id,otherId=isFrom?c.to.partId:c.from.partId,other=instances.find(o=>o.userData.id===otherId),otherDef=other&&partMap.get(other.userData.partId);
   return isFrom?"Friction pin shaft → "+(otherDef?.name||"part")+" "+c.to.port:(otherDef?.name||"part")+" shaft → "+c.to.port;
  }).join("<br>"):"None";
- inspector.innerHTML='<div class="field"><label>PART</label><strong>'+def.name+'</strong></div><div class="field"><label>POSITION · GRID UNITS</label><div>'+Math.round(selected.position.x/pitch)+', '+Math.round(selected.position.y/pitch)+', '+Math.round(selected.position.z/pitch)+'</div></div><div class="field"><label>ROTATION · XYZ</label><div>'+[selected.userData.rotX,selected.userData.rot,selected.userData.rotZ].map(a=>Math.round(THREE.MathUtils.radToDeg(a))+"°").join(" · ")+'</div></div><div class="field"><label>CONNECTIONS</label><div>'+linkedHtml+'</div></div><div class="actions"><button data-move="0,-1">↑ Move</button><button data-move="0,1">↓ Move</button><button data-move="-1,0">← Move</button><button data-move="1,0">→ Move</button><button id="insRotate">Rotate</button><button id="insAnimate">Animate</button><button id="insDuplicate">Duplicate</button><button id="insDelete">Delete</button></div><div class="stats"><span>Parts in model</span><b>'+instances.length+'</b><span>Connections</span><b>'+connections.length+'</b><span>Model format</span><b>LBL 0.1</b></div>';
- inspector.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const [x,z]=b.dataset.move.split(",").map(Number);moveSelected(x,z)});
- inspector.querySelector("#insRotate").onclick=rotateSelected;inspector.querySelector("#insAnimate").onclick=()=>toggleMotionFor(selected);inspector.querySelector("#insDuplicate").onclick=duplicateSelected;inspector.querySelector("#insDelete").onclick=deleteSelected;
+ inspector.innerHTML='<div class="field"><label>PART</label><strong>'+def.name+'</strong><div class="detail-text">'+def.desc+'</div></div><div class="field"><label>POSITION · GRID UNITS</label><div>'+Math.round(selected.position.x/pitch)+', '+Math.round(selected.position.y/pitch)+', '+Math.round(selected.position.z/pitch)+'</div></div><div class="field"><label>ROTATION · XYZ</label><div>'+[selected.userData.rotX,selected.userData.rot,selected.userData.rotZ].map(a=>Math.round(THREE.MathUtils.radToDeg(a))+"°").join(" · ")+'</div></div><div class="field"><label>CONNECTIONS</label><div>'+linkedHtml+'</div></div><div class="stats"><span>Parts in model</span><b>'+instances.length+'</b><span>Connections</span><b>'+connections.length+'</b><span>Model format</span><b>LBL 0.1</b></div>';
 }
 function partIcon(p){
  const color="#"+p.color.toString(16).padStart(6,"0");
@@ -535,13 +533,15 @@ function partIcon(p){
  return '<rect x="7" y="10" width="36" height="18" rx="6" fill="'+color+'"/><path d="M14 10v18m22-18v18" stroke="#edf1f5" stroke-width="2"/>';
 }
 function renderPartFilters(){
- const host=document.querySelector("#partFilters");host.replaceChildren();
- for(const group of ["All","Structure","Motion","Connectors"]){const button=document.createElement("button");button.textContent=group;button.classList.toggle("active",activePartGroup===group);button.onclick=()=>{activePartGroup=group;updateCatalog()};host.append(button)}
+ const host=document.querySelector("#partFilters"),groups=[["All","All"],["Structure","Frame"],["Motion","Motion"],["Connectors","Join"]];
+ const select=document.createElement("select");select.setAttribute("aria-label","Part family");
+ for(const [group,label] of groups){const count=group==="All"?parts.length:parts.filter(part=>part.group===group).length,option=document.createElement("option");option.value=group;option.textContent=label+" · "+count;option.selected=activePartGroup===group;select.append(option)}
+ select.onchange=()=>{activePartGroup=select.value;updateCatalog()};host.replaceChildren(select);
 }
 function updateCatalog(){
  const host=document.querySelector("#catalog");host.innerHTML="";renderPartFilters();
  const visibleParts=activePartGroup==="All"?parts:parts.filter(part=>part.group===activePartGroup);
- for(const p of visibleParts){const b=document.createElement("button");b.className="part"+(placing===p.id?" selected":"");b.dataset.id=p.id;b.innerHTML='<svg viewBox="0 0 50 38">'+partIcon(p)+'</svg><span><strong>'+p.name+'</strong><small>'+p.desc+'</small></span>';b.onclick=()=>{if(sequencePreview){sequencePreview=false;for(const obj of instances)obj.visible=true}placing=p.id;setSelected(null);updateCatalog();refreshStepControls();msg("Placement mode · Step "+(currentStep+1)+" · "+p.name+".");};host.appendChild(b)}
+ for(const p of visibleParts){const b=document.createElement("button");b.className="part"+(placing===p.id?" selected":"");b.dataset.id=p.id;b.title=p.name+" · "+p.desc;b.setAttribute("aria-label",p.name+" · "+p.desc);b.innerHTML='<svg viewBox="0 0 50 38">'+partIcon(p)+'</svg><span><strong>'+p.name+'</strong></span>';b.onclick=()=>{if(sequencePreview){sequencePreview=false;for(const obj of instances)obj.visible=true}placing=p.id;setSelected(null);updateCatalog();refreshStepControls();msg("Placement mode · Step "+(currentStep+1)+" · "+p.name+".");};host.appendChild(b)}
 }
 function previewHole(point){
  const previewId=placing||(dragState&&!connections.some(c=>c.from.partId===dragState.root.userData.id||c.to.partId===dragState.root.userData.id)?dragState.root.userData.partId:null);
@@ -775,15 +775,14 @@ renderer.domElement.addEventListener("pointerup",finishPointer,true);
 renderer.domElement.addEventListener("pointercancel",finishPointer,true);
 document.querySelector("#undo").onclick=undoBuild;document.querySelector("#redo").onclick=redoBuild;
 document.querySelector("#stepPrev").onclick=()=>moveStep(-1);document.querySelector("#stepNext").onclick=()=>moveStep(1);document.querySelector("#stepPreview").onclick=toggleSequencePreview;
-document.querySelector("#rotate").onclick=rotateSelected;
 document.querySelector("#workPlane").onchange=e=>{setWorkPlane(e.target.value);snapMarker.visible=false;msg("Work plane · "+e.target.value+".")};document.querySelector("#duplicate").onclick=duplicateSelected;document.querySelector("#delete").onclick=deleteSelected;
 document.querySelector("#selectTool").onclick=()=>{placing=null;updateCatalog();select(null);msg("Select mode. Choose a part to inspect or a catalog item to place.");};
 document.querySelector("#focusSelection").onclick=()=>{if(!selected)return;controls.target.copy(selected.position);controls.update();msg("View focused on "+partMap.get(selected.userData.partId).name+".")};
 document.querySelector("#selectionClose").onclick=()=>select(null);
 document.querySelector("#selectionRotate").onclick=rotateSelected;
+document.querySelectorAll("[data-rotate-axis]").forEach(button=>button.onclick=()=>{document.querySelector("#rotateAxis").value=button.dataset.rotateAxis;document.querySelectorAll("[data-rotate-axis]").forEach(axis=>axis.classList.toggle("active",axis===button));rotateSelected()});
+document.querySelector("#selectionHud").querySelectorAll("[data-move]").forEach(button=>button.onclick=()=>{const [du,dv]=button.dataset.move.split(",").map(Number);moveSelected(du,dv)});
 document.querySelector("#selectionAnimate").onclick=()=>{if(selected)toggleMotionFor(selected,selected.position.clone())};
-document.querySelector("#selectionDuplicate").onclick=duplicateSelected;
-document.querySelector("#selectionDelete").onclick=deleteSelected;
 document.querySelector("#buildTools").addEventListener("toggle",e=>{if(e.currentTarget.open&&matchMedia("(max-width:560px)").matches)document.querySelector("#moreTools").open=false});
 document.querySelector("#moreTools").addEventListener("toggle",e=>{if(e.currentTarget.open&&matchMedia("(max-width:560px)").matches)document.querySelector("#buildTools").open=false});
 function hideOverlapPicker(){const picker=document.querySelector("#overlapPicker");picker.hidden=true;picker.replaceChildren()}
@@ -803,7 +802,7 @@ window.addEventListener("keydown",e=>{
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="y"){e.preventDefault();redoBuild();return}
  if(e.key.toLowerCase()==="r"){rotateSelected();return}
  if(e.key==="Delete"||e.key==="Backspace"){deleteSelected();return}
- const moves={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+ const moves={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]};
  if(selected&&moves[e.key]){e.preventDefault();const [x,z]=moves[e.key];moveSelected(x,z)}
 });
 document.querySelector("#save").onclick=()=>{
