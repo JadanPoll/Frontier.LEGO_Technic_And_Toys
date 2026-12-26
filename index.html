@@ -562,6 +562,12 @@ function toggleMotionPlayback(motion){
  if(poseChain.length>1){poseChainPlaying=!poseChainPlaying;for(const item of motionTracks)item.playing=false;return}
  setMotionPlaying(motion,!motion.playing);
 }
+function removeMotionTrackAt(index){
+ const motion=motionTracks[index];if(!motion)return;
+ applyMotionAngle(motion,0);motionTracks.splice(index,1);
+ for(let i=poseChain.length-1;i>=0;i--){delete poseChain[i].angles[motion.id];if(!Object.keys(poseChain[i].angles).length)poseChain.splice(i,1)}
+ poseChainPlaying=false;if(activeMotionId===motion.id)activeMotionId=null;
+}
 function renderMotionHud(){
  const hud=document.querySelector("#motionHud"),motion=motionTracks.find(m=>m.id===activeMotionId);
  if(!hud||!motion){if(hud)hud.hidden=true;motionGhost.visible=false;return}
@@ -583,7 +589,7 @@ document.querySelector("#motionAngle").oninput=e=>{const motion=motionTracks.fin
 document.querySelector("#motionRange").onchange=e=>{const motion=motionTracks.find(m=>m.id===activeMotionId);if(!motion)return;motion.range=Number(e.target.value);motion.frames=motion.frames.map(a=>THREE.MathUtils.clamp(a,-motion.range,motion.range));motion.playing=false;poseChainPlaying=false;motion.elapsed=0;applyMotionAngle(motion,0);renderMotionHud();recordHistory("Set motion range")};
 document.querySelector("#motionSpeed").onchange=e=>{const motion=motionTracks.find(m=>m.id===activeMotionId);if(!motion)return;motion.speed=Number(e.target.value);poseChainSpeed=motion.speed;recordHistory("Set motion speed")};
 document.querySelector("#motionAddPose").onclick=()=>{const motion=motionTracks.find(m=>m.id===activeMotionId);if(!motion)return;if(poseChain.length>=16){msg("Motion chain holds 16 poses.");return}poseChainPlaying=false;for(const item of motionTracks)item.playing=false;const angles=Object.fromEntries(motionTracks.map(item=>[item.id,Math.round(item.currentAngle)]));if(!poseChain.length||JSON.stringify(poseChain.at(-1).angles)!==JSON.stringify(angles))poseChain.push({angles});poseChainElapsed=(poseChain.length-1)*.8;renderMotionHud();recordHistory("Add motion pose");msg("Pose "+poseChain.length+" added to the motion chain.")};
-document.querySelector("#motionClear").onclick=()=>{const index=motionTracks.findIndex(m=>m.id===activeMotionId);if(index<0)return;applyMotionAngle(motionTracks[index],0);motionTracks.splice(index,1);for(let i=poseChain.length-1;i>=0;i--){delete poseChain[i].angles[motionTracks[index]?.id];if(!Object.keys(poseChain[i].angles).length)poseChain.splice(i,1)}poseChainPlaying=false;activeMotionId=null;renderMotionHud();recordHistory("Remove motion");msg("Pivot motion removed.")};
+document.querySelector("#motionClear").onclick=()=>{const index=motionTracks.findIndex(m=>m.id===activeMotionId);if(index<0)return;removeMotionTrackAt(index);renderMotionHud();recordHistory("Remove motion");msg("Pivot motion removed.")};
 function planeAxes(){
  return workPlane==="XY"?[new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0)]:workPlane==="YZ"?[new THREE.Vector3(0,0,1),new THREE.Vector3(0,1,0)]:[new THREE.Vector3(1,0,0),new THREE.Vector3(0,0,1)];
 }
@@ -603,7 +609,7 @@ function rotateSelected(){
  renderInspector();recordHistory("Rotate "+axis.toUpperCase());msg(group.length>1?"Rotated connected assembly about "+axis.toUpperCase()+".":"Rotated selected part about "+axis.toUpperCase()+".");
 }
 function duplicateSelected(){if(!selected)return;const d=partMap.get(selected.userData.partId);makeInstance(d,selected.position.x+pitch,selected.position.z,selected.userData.rot,{step:selected.userData.step,y:selected.position.y,rotX:selected.userData.rotX,rotZ:selected.userData.rotZ});placing=null;updateCatalog();recordHistory("Duplicate");msg("Part duplicated.");}
-function deleteSelected(){if(!selected)return;const id=selected.userData.id;for(let i=motionTracks.length-1;i>=0;i--)if(motionTracks[i].pivotPartId===id||motionTracks[i].base.some(p=>p.id===id)){applyMotionAngle(motionTracks[i],0);motionTracks.splice(i,1)}if(!motionTracks.some(m=>m.id===activeMotionId))activeMotionId=null;for(let i=connections.length-1;i>=0;i--){const c=connections[i];if(c.from.partId===id||c.to.partId===id)connections.splice(i,1)}const i=instances.indexOf(selected);if(i>=0)instances.splice(i,1);scene.remove(selected);selected=null;renderMotionHud();renderInspector();recordHistory("Delete");msg("Part removed.");}
+function deleteSelected(){if(!selected)return;const id=selected.userData.id;for(let i=motionTracks.length-1;i>=0;i--)if(motionTracks[i].pivotPartId===id||motionTracks[i].base.some(p=>p.id===id))removeMotionTrackAt(i);for(let i=connections.length-1;i>=0;i--){const c=connections[i];if(c.from.partId===id||c.to.partId===id)connections.splice(i,1)}const i=instances.indexOf(selected);if(i>=0)instances.splice(i,1);scene.remove(selected);selected=null;renderMotionHud();renderInspector();recordHistory("Delete");msg("Part removed.");}
 function setWorkPlane(value){
  workPlane=value;document.querySelector("#workPlane").value=value;grid.rotation.set(0,0,0);grid.position.set(0,0,0);
  if(workPlane==="XY"){grid.rotation.x=Math.PI/2;grid.position.z=-.15}
@@ -739,7 +745,7 @@ function installLDraw(root,template){
 }
 
 function diagnosticsReport(){
- return {application:"Frontier LEGO Engineering Workbench",version:APP_VERSION,page:location.href,buildCommit:buildCommit(),library:{name:"gkjohnson/ldraw-parts-library",commit:LDRAW_SHA,state:window.ldrawState||"loading",error:window.ldrawError||null},model:{parts:instances.length,connections:connections.length,motions:motionTracks.map(m=>({partId:m.partId,pivotPartId:m.pivotPartId||null,playing:m.playing,poses:m.frames.length,range:m.range,speed:m.speed,currentAngle:Math.round(m.currentAngle)}),poseChain:{poses:poseChain.length,playing:poseChainPlaying}),activeMotionId,selected:selected?.userData.id||null,placing,currentStep,sequencePreview,previewStepIndex,workPlane,history:(()=>{const state=history.state();return {entries:state.length,cursor:state.cursor,canUndo:state.canUndo,canRedo:state.canRedo}})()},viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio},imports:window.__LEGO_IMPORT_RESULTS__||[],recentErrors};
+ return {application:"Frontier LEGO Engineering Workbench",version:APP_VERSION,page:location.href,buildCommit:buildCommit(),library:{name:"gkjohnson/ldraw-parts-library",commit:LDRAW_SHA,state:window.ldrawState||"loading",error:window.ldrawError||null},model:{parts:instances.length,connections:connections.length,motions:motionTracks.map(m=>({partId:m.partId,pivotPartId:m.pivotPartId||null,playing:m.playing,poses:m.frames.length,range:m.range,speed:m.speed,currentAngle:Math.round(m.currentAngle)})),poseChain:{poses:poseChain.length,playing:poseChainPlaying}),activeMotionId,selected:selected?.userData.id||null,placing,currentStep,sequencePreview,previewStepIndex,workPlane,history:(()=>{const state=history.state();return {entries:state.length,cursor:state.cursor,canUndo:state.canUndo,canRedo:state.canRedo}})()},viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio},imports:window.__LEGO_IMPORT_RESULTS__||[],recentErrors};
 }
 function initializeDiagnostics(){
  const d=document.querySelector("#diagDialog"),ta=document.querySelector("#diagText"),status=document.querySelector("#diagStatus");
