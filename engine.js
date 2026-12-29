@@ -572,6 +572,71 @@ export function createEngine({ THREE, partMap = new Map(), pitch = 22 }) {
     };
   }
 
+  /**
+   * Bind a compiler `worldSpec` (condensed rigid bodies + active constraints)
+   * directly to scene mesh instances so one physics body drives N fused parts
+   * with zero drift (Q4.1 — the coal-mine canary for hierarchical solving).
+   */
+  function bindCompiledWorld(worldSpec, instances) {
+    const byId = new Map(instances.map((o) => [o.userData?.id ?? o.id, o]));
+    const bodies = [];
+    const bodyMap = new Map();
+
+    for (const bSpec of worldSpec.bodies || []) {
+      const originPos = new THREE.Vector3(...bSpec.pos);
+      const originQuat = new THREE.Quaternion(...bSpec.quat);
+      const invQuat = originQuat.clone().invert();
+
+      const bindings = [];
+      for (const partId of bSpec.partIds || []) {
+        const obj = byId.get(partId);
+        if (!obj) continue;
+        const relPos = obj.position.clone().sub(originPos).applyQuaternion(invQuat);
+        const relQuat = invQuat.clone().multiply(obj.quaternion.clone());
+        bindings.push({ partId, obj, relPos, relQuat });
+      }
+
+      const body = createBody({
+        id: bSpec.id,
+        pos: bSpec.pos,
+        quat: bSpec.quat,
+        fixed: !!bSpec.fixed,
+        kind: "compiled-group",
+        syncPos: false,
+        syncRot: false,
+      });
+      body.bindings = bindings;
+      bodies.push(body);
+      bodyMap.set(body.id, body);
+    }
+
+    const constraints = (worldSpec.constraints || []).map((c) => ({
+      ...c,
+      a: bodyMap.get(c.bodyA) || null,
+      b: bodyMap.get(c.bodyB) || null,
+    }));
+
+    return { bodies, bodyMap, constraints };
+  }
+
+  /**
+   * Push every condensed rigid body pose back out to all of its bound Three.js meshes.
+   */
+  function syncCompiledWorld(compiledWorld) {
+    if (!compiledWorld?.bodies) return 0;
+    let updated = 0;
+    for (const body of compiledWorld.bodies) {
+      if (!body.bindings) continue;
+      for (const b of body.bindings) {
+        _v1.copy(b.relPos).applyQuaternion(body.quat).add(body.pos);
+        b.obj.position.copy(_v1);
+        b.obj.quaternion.copy(body.quat).multiply(b.relQuat);
+        updated++;
+      }
+    }
+    return updated;
+  }
+
   return Object.freeze({
     createBody,
     setFixed,
@@ -581,6 +646,8 @@ export function createEngine({ THREE, partMap = new Map(), pitch = 22 }) {
     roll,
     motor,
     autoBuildFromInstances,
+    bindCompiledWorld,
+    syncCompiledWorld,
     step,
     solveChain,
     solveFourBar,

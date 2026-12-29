@@ -111,4 +111,37 @@ Q0: How do we represent, compose, verify, and synthesize discrete-part mechanism
 ## 6. Maintenance Rule (`RSM-10.08`, `RSM-10.13`)
 * Keep this file updated as each `[OPEN]` branch produces a Certificate (`C`).
 * Before adding a new universal solver or representation stage (`RSM-07`), name the **actual obstruction** it solves and verify that an existing projection/LOD stage cannot already handle it (`RSM-10.09`).
-* Next recommended action: **collapse `Q1`–`Q3.1` as ready** and open **`Q4.1`** (`worldSpec` → live `engine.js` binding) with a single articulated **suspension corner** as the testbed.
+* Apply **`REM-01.01` ("What do we actually need?")**: rank new work by practical utility over failure cost × nuisance × realistic failure rate, and build the cheapest "coal mine canary" to measure real failure modes before generalizing.
+
+---
+
+## 7. REM Utility Matrix (`REM-01.01`, `REM-01.02`, `REM-04.02`)
+
+Partially ranked by:
+$$U \approx \frac{\text{benefit} \times \text{success rate}}{\text{failure cost} \times \text{nuisance/irritability} \times \text{realistic failure rate}}$$
+
+| Capability | Realistic Failure Mode if Missing | Nuisance / Cost | 80–95% Stopping Point ("Good Enough") | Priority |
+|---|---|---|---|---|
+| **Live `worldSpec` → `engine.js` binding (`Q4.1`)** | Compiler looks clever on paper but nothing actually moves together in the 3D scene ("locally brilliant, globally stupid", `REM-01.05`) | **Very High** | One condensed multi-part rigid group drives *N* meshes together while revolute joints articulate in real time | **#1 — Canary** |
+| **Visible, copyable LOD / Build report (`REM-04.02`)** | Button fails silently or shows opaque toast; user can't tell *what* stripped/failed or paste it to an LLM | **High** | Compact, plain-language failure/LOD report available in **Diagnostics** with one-click copy | **#2** |
+| **3D spatial joints (bevel/ball/spring) (`Q1.3`)** | Planar 2D workbench cannot express a real suspension corner or steered axle | **High** | Add `ball` (3-DOF), `universal` (2-DOF), `spring` (compliant prismatic) ports + minimal testbed | **#3** |
+| **Swept-volume clearance over motion (`Q3.3`)** | Legally connected links clip right through the chassis mid-swing | **Medium-High** | Sampled capsule-vs-capsule distance across joint sweep (no full exact continuous GJK required for 90% utility) | **#4** |
+| **Parameterized module templates (`Q2.4`)** | Manual copy-paste for left/right/front/rear variants | **Medium** | Simple param object → Build DAG recipe | **#5** |
+| **Assembly order / insertion DAG (`Q5.1`)** | Valid assembly traps an inner pin behind an outer beam | **Low (for now)** | Deferred until mechanisms actually build and move (`#5`) | **Deferred** |
+
+---
+
+## 8. Pairwise Abstraction Compatibility Matrix (`REM-07.02`)
+
+Auditing whether a **cheaper projection (row)** can safely feed or stand in for a **downstream consumer (column)**:
+
+| Source \ Consumer | Render / UI | LOD 0 Typing / DOF | LOD 1 Envelope / Gap | LOD 2 Live XPBD | LOD 3 Bracing / Stress |
+|---|---|---|---|---|---|
+| **LDraw Mesh** | **Admissible** (exact look) | **Inadmissible** (no ports) | **Conditional** (slow bbox only) | **Inadmissible** (no joints) | **Conditional** (visual check only) |
+| **Active-Port Graph (dead holes stripped)** | **Inadmissible** (missing geometry) | **Admissible** (minimal!) | **Inadmissible** (loses overhangs!) | **Conditional** (needs rigid poses) | **Inadmissible** (loses support spans) |
+| **Full-Extent Capsule List** | **Inadmissible** (coarse shapes) | **Inadmissible** (no port types) | **Admissible** (minimal!) | **Conditional** (collision proxy only) | **Unresolved** (needs force paths) |
+| **Condensed `worldSpec` (DSU rigid groups)** | **Conditional** (needs mesh-binding table `Q4.1`) | **Admissible** (quotient graph) | **Conditional** (needs full member capsules) | **Admissible** (minimal!) | **Conditional** (needs uncondensed internal loads) |
+| **Bond Graph / Power Ports** | **Inadmissible** (no 3D) | **Conditional** (DOF flow only) | **Inadmissible** (no geometry) | **Conditional** (1D drivetrain only) | **Admissible** (minimal!) |
+
+> Key engineering takeaway (`REM-07.02` & `RSM-03.05`): **no single representation is Admissible everywhere.** Trying to force LDraw meshes to do typing/DOF or forcing stripped bar edges to do collision checks creates systemic friction (`REM-01.02`).
+

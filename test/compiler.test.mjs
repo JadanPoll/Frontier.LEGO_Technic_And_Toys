@@ -8,6 +8,7 @@ import { createConnectorSystem } from "../connectors.js";
 import { createBuildLanguage } from "../build-language.js";
 import { createMechanismCompiler } from "../compiler.js";
 import { createLODPipeline } from "../lod.js";
+import { createEngine } from "../engine.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..");
@@ -82,6 +83,7 @@ const THREE = (() => {
       this.x = x; this.y = y; this.z = z; this.w = w;
     }
     clone() { return new Quaternion(this.x, this.y, this.z, this.w); }
+    copy(q) { this.x = q.x; this.y = q.y; this.z = q.z; this.w = q.w; return this; }
     invert() { this.x = -this.x; this.y = -this.y; this.z = -this.z; return this; }
     setFromEuler(e) {
       const c1 = Math.cos(e.x / 2), c2 = Math.cos(e.y / 2), c3 = Math.cos(e.z / 2);
@@ -342,4 +344,54 @@ test("multi-tier LOD pipeline: dead-hole elimination, full overhang envelope, an
   assert.equal(report.summary.needsFullMeshPass, true, "LOD 3 should flag overhanging beam for swept-volume check");
   const beamCapsule = report.stages[1].capsules.find((c) => c.partId === "beam");
   assert.ok(Math.abs(beamCapsule.endB[0] - beamCapsule.endA[0]) > 6 * PITCH, "physical capsule must span FULL 7L beam length");
+});
+
+test("Q4.1 canary: bindCompiledWorld drives N fused meshes from 1 condensed body with zero drift", () => {
+  const engine = createEngine({ THREE, partMap, pitch: PITCH });
+  const unit = {
+    language: "frontier.lego.build",
+    version: "0.1",
+    assembly: { id: "rigid-bar", name: "Rigid Bar", coordinateUnit: "stud" },
+    parts: [
+      { id: "beam", part: "32524.dat", assemblyId: "rigid-bar", step: 0, pose: { position: [0, 0, 0], rotation: [0, 0, 0] } },
+      { id: "p-left", part: "2780.dat", assemblyId: "rigid-bar", step: 1, pose: { position: [-2, 0, 0], rotation: [0, 0, 0] } },
+      { id: "p-right", part: "2780.dat", assemblyId: "rigid-bar", step: 1, pose: { position: [2, 0, 0], rotation: [0, 0, 0] } },
+    ],
+    connections: [
+      { id: "c1", type: "pin-through-hole", from: { partId: "p-left", port: "shaft", offset: 0 }, to: { partId: "beam", port: "hole:2" }, mobility: "fixed" },
+      { id: "c2", type: "pin-through-hole", from: { partId: "p-right", port: "shaft", offset: 0 }, to: { partId: "beam", port: "hole:6" }, mobility: "fixed" },
+    ],
+    exports: {},
+  };
+
+  const obj = compiler.compileModule(unit);
+  const linked = compiler.linkModules({
+    name: "Rigid Bar Test",
+    instances: [{ id: "m1", object: obj, pose: { position: [0, 0, 0], rotation: [0, 0, 0] } }],
+    links: [],
+  });
+
+  // Create lightweight Three.js-compatible mesh objects
+  const meshes = linked.flattenedDocument.parts.map((p) => ({
+    userData: { id: p.id },
+    position: new THREE.Vector3(p.pose.position[0] * PITCH, p.pose.position[1] * PITCH, p.pose.position[2] * PITCH),
+    quaternion: new THREE.Quaternion().setFromEuler(new THREE.Euler(...p.pose.rotation, "XYZ")),
+  }));
+
+  const world = engine.bindCompiledWorld(linked.worldSpec, meshes);
+  assert.equal(world.bodies.length, 1, "3 rigidly pinned parts should bind to 1 condensed body");
+
+  // Translate and rotate the SINGLE condensed body by 90° around Y
+  const body = world.bodies[0];
+  body.pos.set(100, 0, 50);
+  body.quat.setFromEuler(new THREE.Euler(0, Math.PI / 2, 0));
+
+  const updated = engine.syncCompiledWorld(world);
+  assert.equal(updated, 3, "syncCompiledWorld must update all 3 bound meshes");
+
+  const pLeft = meshes.find((m) => m.userData.id === "m1/p-left").position;
+  const pRight = meshes.find((m) => m.userData.id === "m1/p-right").position;
+  // Rotating [-2*pitch, 0, 0] by +90° around Y maps it to [0, 0, +2*pitch] relative to body center
+  assert.ok(Math.abs(pLeft.x - 100) < 1e-4 && Math.abs(pLeft.z - (50 + 2 * PITCH)) < 1e-4, "left pin must follow rigidly");
+  assert.ok(Math.abs(pRight.x - 100) < 1e-4 && Math.abs(pRight.z - (50 - 2 * PITCH)) < 1e-4, "right pin must follow rigidly");
 });
