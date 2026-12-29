@@ -848,6 +848,7 @@ export function createEngine({ THREE, partMap = new Map(), pitch = 22 }) {
     pinned = {},
     iterations = 64,
     tol = 0.1,
+    relax = 1.0,
   } = {}) {
     const pos = {};
     for (const [id, p] of Object.entries(nodes)) {
@@ -857,34 +858,39 @@ export function createEngine({ THREE, partMap = new Map(), pitch = 22 }) {
       pos[id] = [p[0], p[1]];
     }
 
-    for (let it = 0; it < iterations; it++) {
-      for (const edge of edges) {
-        const pA = pos[edge.a];
-        const pB = pos[edge.b];
-        if (!pA || !pB) continue;
-        const fixA = edge.a in pinned;
-        const fixB = edge.b in pinned;
-        if (fixA && fixB) continue;
+    const projectEdge = (edge) => {
+      const pA = pos[edge.a];
+      const pB = pos[edge.b];
+      if (!pA || !pB) return;
+      const fixA = edge.a in pinned;
+      const fixB = edge.b in pinned;
+      if (fixA && fixB) return;
 
-        const dx = pB[0] - pA[0];
-        const dy = pB[1] - pA[1];
-        const dist = Math.hypot(dx, dy);
-        if (dist < 1e-8) continue;
-        const diff = (dist - edge.length) / dist;
+      const dx = pB[0] - pA[0];
+      const dy = pB[1] - pA[1];
+      const dist = Math.hypot(dx, dy);
+      if (dist < 1e-8) return;
+      const diff = ((dist - edge.length) / dist) * relax;
 
-        if (fixA) {
-          pB[0] -= dx * diff;
-          pB[1] -= dy * diff;
-        } else if (fixB) {
-          pA[0] += dx * diff;
-          pA[1] += dy * diff;
-        } else {
-          pA[0] += dx * diff * 0.5;
-          pA[1] += dy * diff * 0.5;
-          pB[0] -= dx * diff * 0.5;
-          pB[1] -= dy * diff * 0.5;
-        }
+      if (fixA) {
+        pB[0] -= dx * diff;
+        pB[1] -= dy * diff;
+      } else if (fixB) {
+        pA[0] += dx * diff;
+        pA[1] += dy * diff;
+      } else {
+        pA[0] += dx * diff * 0.5;
+        pA[1] += dy * diff * 0.5;
+        pB[0] -= dx * diff * 0.5;
+        pB[1] -= dy * diff * 0.5;
       }
+    };
+
+    // True symmetric Gauss-Seidel: forward AND backward sweep on each iteration
+    // so pinned corrections propagate from BOTH ends rapidly!
+    for (let it = 0; it < iterations; it++) {
+      for (let i = 0; i < edges.length; i++) projectEdge(edges[i]);
+      for (let i = edges.length - 1; i >= 0; i--) projectEdge(edges[i]);
     }
 
     let maxResidual = 0;
@@ -903,6 +909,70 @@ export function createEngine({ THREE, partMap = new Map(), pitch = 22 }) {
       maxResidual: Number(maxResidual.toFixed(5)),
       converged: unmetEdges.length === 0,
       unmetEdges,
+    };
+  }
+
+  /**
+   * FABRIK (Forward And Backward Reaching Inverse Kinematics) for long serial
+   * chains (N=64, 256, 1024+) where local Gauss-Seidel PBD slows down!
+   * Enforces EXACT segment lengths on every sweep and converges in O(k * N).
+   */
+  function solveChainFABRIK({
+    points = [],
+    lengths = [],
+    start = null,
+    end = null,
+    iterations = 24,
+    tol = 0.05,
+  } = {}) {
+    const n = points.length;
+    if (n < 2 || lengths.length !== n - 1) {
+      throw new Error("solveChainFABRIK requires n>=2 points and n-1 lengths.");
+    }
+    const pts = points.map((p) => [p[0], p[1]]);
+    const anchorStart = start || [...pts[0]];
+    const anchorEnd = end || [...pts[n - 1]];
+
+    const project = (from, to, len) => {
+      const dx = to[0] - from[0];
+      const dy = to[1] - from[1];
+      const d = Math.hypot(dx, dy) || 1e-8;
+      return [from[0] + (dx / d) * len, from[1] + (dy / d) * len];
+    };
+
+    const totalLen = lengths.reduce((s, l) => s + l, 0);
+    const targetDist = Math.hypot(anchorEnd[0] - anchorStart[0], anchorEnd[1] - anchorStart[1]);
+    const reachable = targetDist <= totalLen + 1e-6;
+
+    for (let it = 0; it < iterations; it++) {
+      // Backward pass (from end target -> start)
+      pts[n - 1] = [anchorEnd[0], anchorEnd[1]];
+      for (let i = n - 2; i >= 0; i--) {
+        pts[i] = project(pts[i + 1], pts[i], lengths[i]);
+      }
+      // Forward pass (from start anchor -> end)
+      pts[0] = [anchorStart[0], anchorStart[1]];
+      for (let i = 1; i < n; i++) {
+        pts[i] = project(pts[i - 1], pts[i], lengths[i - 1]);
+      }
+      const endErr = Math.hypot(pts[n - 1][0] - anchorEnd[0], pts[n - 1][1] - anchorEnd[1]);
+      if (endErr <= tol) break;
+    }
+
+    let maxLenErr = 0;
+    for (let i = 0; i < n - 1; i++) {
+      const e = Math.abs(Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) - lengths[i]);
+      if (e > maxLenErr) maxLenErr = e;
+    }
+    const endErr = Math.hypot(pts[n - 1][0] - anchorEnd[0], pts[n - 1][1] - anchorEnd[1]);
+    const maxResidual = Math.max(maxLenErr, endErr);
+
+    return {
+      points: pts,
+      reachable,
+      endError: Number(endErr.toFixed(5)),
+      maxResidual: Number(maxResidual.toFixed(5)),
+      converged: reachable && maxResidual <= tol,
     };
   }
 
@@ -925,6 +995,7 @@ export function createEngine({ THREE, partMap = new Map(), pitch = 22 }) {
     solveSteeringAckermann,
     solveActuatorTriangle,
     solveDistanceConstraints,
+    solveChainFABRIK,
     gearPitchRadius,
   });
 }

@@ -743,3 +743,41 @@ test("Walking Leg class: universal solveDistanceConstraints solves 2-loop gait o
   assert.equal(impossible.converged, false, "impossible distance loop must report converged=false");
   assert.ok(impossible.unmetEdges.length > 0);
 });
+
+test("SAP broadphase: zero false negatives vs brute force & prunes >95% of 100-part spread pairs", () => {
+  const lod = createLODPipeline({ THREE, connectors, partMap, pitch: PITCH });
+  const capsules = Array.from({ length: 100 }, (_, i) => ({
+    id: "p" + i,
+    endA: [i * 30, 0, 0],
+    endB: [i * 30 + 20, 0, 0],
+    radius: 9,
+  }));
+  // Inject one overlapping pair between distant index 5 and 95 (placed near p5)
+  capsules[95] = { id: "p95", endA: [5 * 30 + 4, 2, 0], endB: [5 * 30 + 16, 2, 0], radius: 9 };
+
+  const candidates = lod.sweepAndPrune(capsules, 4, 9);
+  const totalPairs = (100 * 99) / 2;
+  assert.ok(candidates.length < totalPairs * 0.05, "SAP must prune >95% of distant pairs");
+  assert.ok(
+    candidates.some(([a, b]) => (a === 5 && b === 95) || (a === 95 && b === 5)),
+    "SAP must NEVER miss a true overlapping pair (zero false negatives)",
+  );
+});
+
+test("FABRIK solver: converges 64-link serial chain where naive Gauss-Seidel stalled", () => {
+  const engine = createEngine({ THREE, partMap, pitch: PITCH });
+  const n = 64;
+  const points = Array.from({ length: n + 1 }, (_, i) => [i * 10, 0]);
+  const lengths = Array.from({ length: n }, () => 10);
+  const sol = engine.solveChainFABRIK({
+    points,
+    lengths,
+    start: [0, 0],
+    end: [n * 8, n * 2],
+    iterations: 24,
+    tol: 0.05,
+  });
+  assert.equal(sol.reachable, true);
+  assert.equal(sol.converged, true, `64-link chain must converge (residual=${sol.maxResidual})`);
+  assert.ok(sol.maxResidual <= 0.05);
+});

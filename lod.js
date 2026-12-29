@@ -494,10 +494,63 @@ export function createLODPipeline({ THREE, connectors, partMap, pitch = 22 }) {
   }
 
   /**
+   * O(N log N + k) 1D Sweep-and-Prune (SAP) broadphase along the dominant
+   * spatial spread axis. Sound over-approximation: if two fattened AABBs
+   * overlap on all 3 axes, emit the pair as a candidate; otherwise skip in O(1)!
+   */
+  function sweepAndPrune(capsules, inflation = 4, defaultRadius = 9) {
+    const n = capsules.length;
+    if (n < 2) return [];
+
+    // Build fattened AABBs and find dominant spread axis (0=X, 1=Y, 2=Z)
+    const min = [[], [], []];
+    const max = [[], [], []];
+    let axisMin = [Infinity, Infinity, Infinity];
+    let axisMax = [-Infinity, -Infinity, -Infinity];
+
+    for (let i = 0; i < n; i++) {
+      const c = capsules[i];
+      const pad = (c.radius ?? defaultRadius) + inflation;
+      for (let ax = 0; ax < 3; ax++) {
+        const lo = Math.min(c.endA[ax], c.endB[ax]) - pad;
+        const hi = Math.max(c.endA[ax], c.endB[ax]) + pad;
+        min[ax].push(lo);
+        max[ax].push(hi);
+        if (lo < axisMin[ax]) axisMin[ax] = lo;
+        if (hi > axisMax[ax]) axisMax[ax] = hi;
+      }
+    }
+
+    let axis = 0;
+    let bestSpan = axisMax[0] - axisMin[0];
+    if (axisMax[1] - axisMin[1] > bestSpan) { axis = 1; bestSpan = axisMax[1] - axisMin[1]; }
+    if (axisMax[2] - axisMin[2] > bestSpan) { axis = 2; }
+
+    const order = Array.from({ length: n }, (_, i) => i);
+    order.sort((i, j) => min[axis][i] - min[axis][j]);
+
+    const otherA = (axis + 1) % 3;
+    const otherB = (axis + 2) % 3;
+    const candidates = [];
+
+    for (let oi = 0; oi < n; oi++) {
+      const i = order[oi];
+      const hiI = max[axis][i];
+      for (let oj = oi + 1; oj < n; oj++) {
+        const j = order[oj];
+        if (min[axis][j] > hiI) break; // sorted! no later capsule can overlap i
+        if (max[otherA][i] < min[otherA][j] || max[otherA][j] < min[otherA][i]) continue;
+        if (max[otherB][i] < min[otherB][j] || max[otherB][j] < min[otherB][i]) continue;
+        candidates.push([i, j]);
+      }
+    }
+    return candidates;
+  }
+
+  /**
    * Q3.3 — Swept-Volume Clearance Check across a sampled motion trajectory:
-   * Evaluates a user-supplied poseFn(t) -> capsule[] at `samples` points in [0, 1],
-   * running conservative fat-capsule broadphase + lazy unpack at each sample.
-   * Catches shock/wishbone/chassis clipping in milliseconds headlessly!
+   * Uses O(N log N) Sweep-and-Prune broadphase before running exact capsule
+   * segment distance only on overlapping candidate pairs.
    */
   function sweptClearanceCheck({
     poseFn,
@@ -520,7 +573,8 @@ export function createLODPipeline({ THREE, connectors, partMap, pitch = 22 }) {
     let minDistance = Infinity;
     let worstPair = null;
     let worstT = 0;
-    let totalChecks = 0;
+    let totalPairs = 0;
+    let broadphaseCandidates = 0;
     let guaranteedSafe = 0;
     let dirtyUnpacks = 0;
     const violations = [];
@@ -528,51 +582,59 @@ export function createLODPipeline({ THREE, connectors, partMap, pitch = 22 }) {
     for (let s = 0; s < samples; s++) {
       const t = samples > 1 ? s / (samples - 1) : 0;
       const capsules = poseFn(t) || [];
-      for (let i = 0; i < capsules.length; i++) {
-        for (let j = i + 1; j < capsules.length; j++) {
-          const cA = capsules[i];
-          const cB = capsules[j];
-          const key = cA.id < cB.id ? `${cA.id}|${cB.id}` : `${cB.id}|${cA.id}`;
-          if (ignored.has(key)) continue;
+      const n = capsules.length;
+      totalPairs += (n * (n - 1)) / 2;
 
-          totalChecks++;
-          const rSumFat = (cA.radius ?? realRadius) + (cB.radius ?? realRadius) + 2 * inflation;
-          const rSumTight = Math.max(0, (cA.radius ?? realRadius) + (cB.radius ?? realRadius) - tolerance);
-          const dist = segmentDistance(cA.endA, cA.endB, cB.endA, cB.endB);
-          const margin = dist - rSumTight;
+      const candidates = sweepAndPrune(capsules, inflation, realRadius);
+      broadphaseCandidates += candidates.length;
 
-          if (margin < minDistance) {
-            minDistance = margin;
-            worstPair = [cA.id, cB.id];
-            worstT = t;
-          }
+      for (const [i, j] of candidates) {
+        const cA = capsules[i];
+        const cB = capsules[j];
+        const key = cA.id < cB.id ? `${cA.id}|${cB.id}` : `${cB.id}|${cA.id}`;
+        if (ignored.has(key)) continue;
 
-          if (dist >= Math.max(fatThreshold, rSumFat)) {
-            guaranteedSafe++;
-            continue;
-          }
+        const rSumFat = (cA.radius ?? realRadius) + (cB.radius ?? realRadius) + 2 * inflation;
+        const rSumTight = Math.max(0, (cA.radius ?? realRadius) + (cB.radius ?? realRadius) - tolerance);
+        const dist = segmentDistance(cA.endA, cA.endB, cB.endA, cB.endB);
+        const margin = dist - rSumTight;
 
-          dirtyUnpacks++;
-          if (dist < Math.max(tightThreshold, rSumTight)) {
-            violations.push({
-              t: Number(t.toFixed(3)),
-              partA: cA.id,
-              partB: cB.id,
-              dist: Number(dist.toFixed(3)),
-              required: Number(rSumTight.toFixed(3)),
-              penetration: Number((rSumTight - dist).toFixed(3)),
-            });
-          }
+        if (margin < minDistance) {
+          minDistance = margin;
+          worstPair = [cA.id, cB.id];
+          worstT = t;
+        }
+
+        if (dist >= Math.max(fatThreshold, rSumFat)) {
+          guaranteedSafe++;
+          continue;
+        }
+
+        dirtyUnpacks++;
+        if (dist < Math.max(tightThreshold, rSumTight)) {
+          violations.push({
+            t: Number(t.toFixed(3)),
+            partA: cA.id,
+            partB: cB.id,
+            dist: Number(dist.toFixed(3)),
+            required: Number(rSumTight.toFixed(3)),
+            penetration: Number((rSumTight - dist).toFixed(3)),
+          });
         }
       }
     }
 
+    const prunedBySAP = Math.max(0, totalPairs - broadphaseCandidates);
+    guaranteedSafe += prunedBySAP;
+
     return {
       samples,
-      totalChecks,
+      totalChecks: broadphaseCandidates,
+      totalPairs,
+      prunedBySAP,
       guaranteedSafe,
       dirtyUnpacks,
-      minClearance: Number(minDistance.toFixed(3)),
+      minClearance: Number.isFinite(minDistance) ? Number(minDistance.toFixed(3)) : Infinity,
       worstPair,
       worstT: Number(worstT.toFixed(3)),
       violationCount: violations.length,
@@ -590,6 +652,7 @@ export function createLODPipeline({ THREE, connectors, partMap, pitch = 22 }) {
     verifyCompiledModule,
     landscapeSweep,
     segmentDistance,
+    sweepAndPrune,
     lazyUnpackCheck,
     sweptClearanceCheck,
   });
