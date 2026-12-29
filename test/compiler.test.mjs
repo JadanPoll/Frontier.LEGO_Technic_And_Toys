@@ -454,3 +454,44 @@ test("bio-inspired landscapeSweep selectively flags singularities & violations w
   assert.ok(broken.infeasibleCount > 0, "impossible linkage must report loop-closure violations");
   assert.ok(broken.maxGradient > 0, "stability gradient should be positive across violation boundaries");
 });
+
+test("CEGAR lazyUnpackCheck: fattened broadphase guarantees zero false negatives & unpacks only dirty pairs", () => {
+  const lod = createLODPipeline({ THREE, connectors, partMap, pitch: PITCH });
+
+  // 4 beams:
+  //   b-base at z=0, pinned to p-join (should be skipped as connected pair)
+  //   b-close at z=1.0 stud (= 22 units): dist=22, between tight(18) and fat(30) -> speculative dirty flag, cleared on unpack!
+  //   b-hit at z=0.3 stud (= 6.6 units): dist=6.6 < tight(18) -> speculative dirty flag, confirmed collision!
+  //   b-far at z=10 studs (= 220 units): dist=220 >= fat(30) -> GUARANTEED SAFE, never unpacked!
+  const scene = {
+    language: "frontier.lego.build",
+    version: "0.1",
+    assembly: { id: "cegar-scene", name: "CEGAR Test", coordinateUnit: "stud" },
+    parts: [
+      { id: "b-base", part: "32316.dat", assemblyId: "cegar-scene", step: 0, pose: { position: [0, 0, 0], rotation: [0, 0, 0] } },
+      { id: "p-join", part: "2780.dat", assemblyId: "cegar-scene", step: 1, pose: { position: [0, 0, 0], rotation: [0, 0, 0] } },
+      { id: "b-close", part: "32316.dat", assemblyId: "cegar-scene", step: 2, pose: { position: [0, 0, 1.0], rotation: [0, 0, 0] } },
+      { id: "b-hit", part: "32316.dat", assemblyId: "cegar-scene", step: 3, pose: { position: [0, 0, 0.3], rotation: [0, 0, 0] } },
+      { id: "b-far", part: "32316.dat", assemblyId: "cegar-scene", step: 4, pose: { position: [0, 0, 10], rotation: [0, 0, 0] } },
+    ],
+    connections: [
+      { id: "c1", type: "pin-through-hole", from: { partId: "p-join", port: "shaft", offset: 0 }, to: { partId: "b-base", port: "hole:3" }, mobility: "fixed" },
+    ],
+    exports: {},
+  };
+
+  const compiled = compiler.compileModule(scene);
+  const res = lod.lazyUnpackCheck(compiled, { inflation: 6, realRadius: 9, tolerance: 0 });
+
+  assert.equal(res.skippedByJoint, 1, "connected pin+beam pair must not raise a false collision flag");
+  assert.ok(res.guaranteedSafe >= 4, "b-far pairs must be guaranteed safe and never unpacked");
+  assert.equal(res.passed, false, "b-base vs b-hit must be caught as confirmed collision");
+  assert.ok(
+    res.confirmedCollisions.some((c) => c.partA === "b-base" && c.partB === "b-hit"),
+    "confirmedCollisions must include b-base <-> b-hit",
+  );
+  assert.ok(
+    res.resolvedFalseAlarms.some((c) => c.partA === "b-base" && c.partB === "b-close"),
+    "b-base <-> b-close must trigger speculative dirty flag and clear on lazy unpack",
+  );
+});

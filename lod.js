@@ -343,6 +343,156 @@ export function createLODPipeline({ THREE, connectors, partMap, pitch = 22 }) {
     };
   }
 
+  /**
+   * Exact minimum distance between two 3D line segments [p1,q1] and [p2,q2].
+   */
+  function segmentDistance(p1, q1, p2, q2) {
+    const u = [q1[0] - p1[0], q1[1] - p1[1], q1[2] - p1[2]];
+    const v = [q2[0] - p2[0], q2[1] - p2[1], q2[2] - p2[2]];
+    const w = [p1[0] - p2[0], p1[1] - p2[1], p1[2] - p2[2]];
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const a = dot(u, u);
+    const b = dot(u, v);
+    const c = dot(v, v);
+    const d = dot(u, w);
+    const e = dot(v, w);
+    const D = a * c - b * b;
+    let sN, sD = D;
+    let tN, tD = D;
+
+    if (D < 1e-8) {
+      sN = 0; sD = 1;
+      tN = e; tD = c;
+    } else {
+      sN = b * e - c * d;
+      tN = a * e - b * d;
+      if (sN < 0) {
+        sN = 0; tN = e; tD = c;
+      } else if (sN > sD) {
+        sN = sD; tN = e + b; tD = c;
+      }
+    }
+
+    if (tN < 0) {
+      tN = 0;
+      if (-d < 0) sN = 0;
+      else if (-d > a) sN = sD;
+      else { sN = -d; sD = a; }
+    } else if (tN > tD) {
+      tN = tD;
+      if ((-d + b) < 0) sN = 0;
+      else if ((-d + b) > a) sN = sD;
+      else { sN = -d + b; sD = a; }
+    }
+
+    const sc = Math.abs(sN) < 1e-8 ? 0 : sN / sD;
+    const tc = Math.abs(tN) < 1e-8 ? 0 : tN / tD;
+    const dx = w[0] + sc * u[0] - tc * v[0];
+    const dy = w[1] + sc * u[1] - tc * v[1];
+    const dz = w[2] + sc * u[2] - tc * v[2];
+    return Math.hypot(dx, dy, dz);
+  }
+
+  /**
+   * CEGAR-style conservative broadphase & lazy unpacking via speculative dirty flags:
+   *   Pass A (shallow, fattened): uses `fatRadius = realRadius + inflation`.
+   *     - Misses are GUARANTEED SAFE (zero false negatives) -> never unpacked.
+   *     - Overlaps raise a speculative dirty flag (`fat-capsule-overlap`).
+   *   Pass B (lazy unpack): checks ONLY flagged pairs at tighter `realRadius`.
+   *     - Distinguishes harmless false alarms from confirmed collisions.
+   */
+  function lazyUnpackCheck(compiledObject, { inflation = 6, realRadius = 9, tolerance = 0 } = {}) {
+    const lod0 = runLOD0(compiledObject);
+    const lod1 = runLOD1(compiledObject, lod0);
+    const capsules = lod1.capsules;
+    const connections = compiledObject.source.connections || [];
+
+    // Connected part pairs intentionally share a pin/hole interface
+    const connectedPairs = new Set();
+    for (const c of connections) {
+      const a = c.from.partId, b = c.to.partId;
+      connectedPairs.add(a < b ? `${a}|${b}` : `${b}|${a}`);
+    }
+
+    const fatRadius = realRadius + inflation;
+    const fatThreshold = 2 * fatRadius;
+    const tightThreshold = Math.max(0, 2 * realRadius - tolerance);
+
+    let totalPairs = 0;
+    let skippedByJoint = 0;
+    let guaranteedSafe = 0;
+    const dirtyFlags = [];
+    const resolvedFalseAlarms = [];
+    const confirmedCollisions = [];
+
+    for (let i = 0; i < capsules.length; i++) {
+      for (let j = i + 1; j < capsules.length; j++) {
+        const cA = capsules[i];
+        const cB = capsules[j];
+        const key = cA.partId < cB.partId ? `${cA.partId}|${cB.partId}` : `${cB.partId}|${cA.partId}`;
+        totalPairs++;
+        if (connectedPairs.has(key)) {
+          skippedByJoint++;
+          continue;
+        }
+
+        const dist = segmentDistance(cA.endA, cA.endB, cB.endA, cB.endB);
+        if (dist >= fatThreshold) {
+          guaranteedSafe++;
+          continue;
+        }
+
+        // Shallow conservative proxy overlapped -> raise speculative dirty flag
+        const flag = {
+          partA: cA.partId,
+          partB: cB.partId,
+          dist: Number(dist.toFixed(3)),
+          fatThreshold,
+          reason: "fat-capsule-overlap",
+        };
+        dirtyFlags.push(flag);
+
+        // Lazily unpack ONLY this flagged pair at tighter resolution
+        if (dist >= tightThreshold) {
+          resolvedFalseAlarms.push({
+            ...flag,
+            tightThreshold,
+            resolution: "cleared-on-unpack",
+            clearanceMargin: Number((dist - tightThreshold).toFixed(3)),
+          });
+        } else {
+          confirmedCollisions.push({
+            ...flag,
+            tightThreshold,
+            resolution: "confirmed-collision",
+            penetration: Number((tightThreshold - dist).toFixed(3)),
+          });
+        }
+      }
+    }
+
+    const checkedPairs = totalPairs - skippedByJoint;
+    const unpackFraction = checkedPairs > 0
+      ? Number((dirtyFlags.length / checkedPairs).toFixed(2))
+      : 0;
+
+    return {
+      inflation,
+      realRadius,
+      fatRadius,
+      tolerance,
+      totalPairs,
+      skippedByJoint,
+      guaranteedSafe,
+      speculativeDirtyCount: dirtyFlags.length,
+      unpackFraction,
+      dirtyFlags,
+      resolvedFalseAlarms,
+      confirmedCollisions,
+      passed: confirmedCollisions.length === 0,
+    };
+  }
+
   return Object.freeze({
     decimatePart,
     runLOD0,
@@ -351,5 +501,7 @@ export function createLODPipeline({ THREE, connectors, partMap, pitch = 22 }) {
     runLOD3,
     verifyCompiledModule,
     landscapeSweep,
+    segmentDistance,
+    lazyUnpackCheck,
   });
 }
