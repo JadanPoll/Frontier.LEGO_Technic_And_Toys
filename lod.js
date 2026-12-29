@@ -493,6 +493,94 @@ export function createLODPipeline({ THREE, connectors, partMap, pitch = 22 }) {
     };
   }
 
+  /**
+   * Q3.3 — Swept-Volume Clearance Check across a sampled motion trajectory:
+   * Evaluates a user-supplied poseFn(t) -> capsule[] at `samples` points in [0, 1],
+   * running conservative fat-capsule broadphase + lazy unpack at each sample.
+   * Catches shock/wishbone/chassis clipping in milliseconds headlessly!
+   */
+  function sweptClearanceCheck({
+    poseFn,
+    samples = 17,
+    inflation = 4,
+    realRadius = 9,
+    tolerance = 0,
+    ignorePairs = [],
+  }) {
+    if (typeof poseFn !== "function") {
+      throw new Error("sweptClearanceCheck requires a poseFn(t) returning capsule records.");
+    }
+    const ignored = new Set(
+      ignorePairs.map(([a, b]) => (a < b ? `${a}|${b}` : `${b}|${a}`)),
+    );
+
+    const fatThreshold = 2 * (realRadius + inflation);
+    const tightThreshold = Math.max(0, 2 * realRadius - tolerance);
+
+    let minDistance = Infinity;
+    let worstPair = null;
+    let worstT = 0;
+    let totalChecks = 0;
+    let guaranteedSafe = 0;
+    let dirtyUnpacks = 0;
+    const violations = [];
+
+    for (let s = 0; s < samples; s++) {
+      const t = samples > 1 ? s / (samples - 1) : 0;
+      const capsules = poseFn(t) || [];
+      for (let i = 0; i < capsules.length; i++) {
+        for (let j = i + 1; j < capsules.length; j++) {
+          const cA = capsules[i];
+          const cB = capsules[j];
+          const key = cA.id < cB.id ? `${cA.id}|${cB.id}` : `${cB.id}|${cA.id}`;
+          if (ignored.has(key)) continue;
+
+          totalChecks++;
+          const rSumFat = (cA.radius ?? realRadius) + (cB.radius ?? realRadius) + 2 * inflation;
+          const rSumTight = Math.max(0, (cA.radius ?? realRadius) + (cB.radius ?? realRadius) - tolerance);
+          const dist = segmentDistance(cA.endA, cA.endB, cB.endA, cB.endB);
+          const margin = dist - rSumTight;
+
+          if (margin < minDistance) {
+            minDistance = margin;
+            worstPair = [cA.id, cB.id];
+            worstT = t;
+          }
+
+          if (dist >= Math.max(fatThreshold, rSumFat)) {
+            guaranteedSafe++;
+            continue;
+          }
+
+          dirtyUnpacks++;
+          if (dist < Math.max(tightThreshold, rSumTight)) {
+            violations.push({
+              t: Number(t.toFixed(3)),
+              partA: cA.id,
+              partB: cB.id,
+              dist: Number(dist.toFixed(3)),
+              required: Number(rSumTight.toFixed(3)),
+              penetration: Number((rSumTight - dist).toFixed(3)),
+            });
+          }
+        }
+      }
+    }
+
+    return {
+      samples,
+      totalChecks,
+      guaranteedSafe,
+      dirtyUnpacks,
+      minClearance: Number(minDistance.toFixed(3)),
+      worstPair,
+      worstT: Number(worstT.toFixed(3)),
+      violationCount: violations.length,
+      violations,
+      passed: violations.length === 0,
+    };
+  }
+
   return Object.freeze({
     decimatePart,
     runLOD0,
@@ -503,5 +591,6 @@ export function createLODPipeline({ THREE, connectors, partMap, pitch = 22 }) {
     landscapeSweep,
     segmentDistance,
     lazyUnpackCheck,
+    sweptClearanceCheck,
   });
 }

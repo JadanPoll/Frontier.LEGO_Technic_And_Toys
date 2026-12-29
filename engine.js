@@ -637,6 +637,85 @@ export function createEngine({ THREE, partMap = new Map(), pitch = 22 }) {
     return updated;
   }
 
+  /**
+   * Solve a real 3D double-wishbone suspension corner (parallel arms + knuckle + coilover).
+   * Offsetting the coilover in Z (`shockOffsetZ`) keeps it completely clear of the upper wishbone!
+   */
+  function solveWishboneCorner({
+    side = 1,
+    z = 0,
+    bump = 0,
+    framePivotX = 46,
+    upperY = 58,
+    lowerY = 26,
+    armLength = 82,
+    shockTowerX = 52,
+    shockTowerY = 104,
+    shockMountFrac = 0.65,
+    shockOffsetZ = 24,
+    shockRestLength = 96,
+    wheelOffsetX = 30,
+  } = {}) {
+    const s = side < 0 ? -1 : 1;
+    const clampedBump = Math.max(-armLength * 0.75, Math.min(armLength * 0.75, bump));
+    const sinA = clampedBump / armLength;
+    const cosA = Math.sqrt(Math.max(0, 1 - sinA * sinA));
+    const angle = Math.asin(sinA);
+
+    const upperIn = [s * framePivotX, upperY, z];
+    const upperOut = [s * (framePivotX + armLength * cosA), upperY + clampedBump, z];
+    const lowerIn = [s * framePivotX, lowerY, z];
+    const lowerOut = [s * (framePivotX + armLength * cosA), lowerY + clampedBump, z];
+
+    const knuckle = [
+      upperOut[0],
+      (upperOut[1] + lowerOut[1]) / 2,
+      z,
+    ];
+    const wheel = [
+      knuckle[0] + s * wheelOffsetX,
+      knuckle[1],
+      z,
+    ];
+
+    // Shock mounts laterally offset in Z so it NEVER clips the upper blue wishbone!
+    const shockZ = z + shockOffsetZ;
+    const shockTop = [s * shockTowerX, shockTowerY, shockZ];
+    const shockBot = [
+      s * (framePivotX + armLength * shockMountFrac * cosA),
+      lowerY + clampedBump * shockMountFrac,
+      shockZ,
+    ];
+    const sdx = shockTop[0] - shockBot[0];
+    const sdy = shockTop[1] - shockBot[1];
+    const shockLen = Math.hypot(sdx, sdy);
+    const shockMid = [
+      (shockTop[0] + shockBot[0]) / 2,
+      (shockTop[1] + shockBot[1]) / 2,
+      shockZ,
+    ];
+    // Rotation around Z aligning local +Y axis from shockBot -> shockTop
+    const shockRotZ = -Math.atan2(sdx, sdy);
+
+    return {
+      upperIn,
+      upperOut,
+      upperMid: [(upperIn[0] + upperOut[0]) / 2, (upperIn[1] + upperOut[1]) / 2, z],
+      lowerIn,
+      lowerOut,
+      lowerMid: [(lowerIn[0] + lowerOut[0]) / 2, (lowerIn[1] + lowerOut[1]) / 2, z],
+      armRotZ: s * angle,
+      knuckle,
+      wheel,
+      shockTop,
+      shockBot,
+      shockMid,
+      shockLen,
+      shockScaleY: Math.max(0.55, shockLen / shockRestLength),
+      shockRotZ,
+    };
+  }
+
   return Object.freeze({
     createBody,
     setFixed,
@@ -651,6 +730,7 @@ export function createEngine({ THREE, partMap = new Map(), pitch = 22 }) {
     step,
     solveChain,
     solveFourBar,
+    solveWishboneCorner,
     gearPitchRadius,
   });
 }

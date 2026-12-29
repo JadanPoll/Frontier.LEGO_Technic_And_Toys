@@ -536,3 +536,38 @@ test("8x8 chassis archetypes: ball-socket/shock-mount compatibility and 8x DP co
   assert.equal(comp.getStats().cacheMisses, 1, "corner should compile only ONCE");
   assert.equal(comp.getStats().cacheHits, 7, "all 7 remaining corners should hit the DP cache");
 });
+
+test("Q3.3 sweptClearanceCheck: catches naive shock-through-wishbone clipping & proves Z-offset fix headlessly", () => {
+  const engine = createEngine({ THREE, partMap, pitch: PITCH });
+  const lod = createLODPipeline({ THREE, connectors, partMap, pitch: PITCH });
+
+  const makePoseFn = (shockOffsetZ) => (t) => {
+    const bump = -14 + t * 28; // full stroke [-14, +14]
+    const k = engine.solveWishboneCorner({ side: 1, z: 0, bump, shockOffsetZ });
+    return [
+      { id: "upper-arm", endA: k.upperIn, endB: k.upperOut, radius: 9 },
+      { id: "lower-arm", endA: k.lowerIn, endB: k.lowerOut, radius: 9 },
+      { id: "shock", endA: k.shockBot, endB: k.shockTop, radius: 9 },
+    ];
+  };
+
+  // Naive placement (shockOffsetZ = 0) MUST fail swept clearance!
+  const naive = lod.sweptClearanceCheck({
+    poseFn: makePoseFn(0),
+    samples: 15,
+    ignorePairs: [["shock", "lower-arm"]],
+  });
+  assert.equal(naive.passed, false, "shockOffsetZ=0 must be caught clipping the upper wishbone");
+  assert.ok(naive.violationCount > 0);
+  assert.deepEqual(naive.worstPair, ["upper-arm", "shock"]);
+
+  // Fixed Z-offset placement (shockOffsetZ = 24) MUST pass across the ENTIRE stroke!
+  const fixed = lod.sweptClearanceCheck({
+    poseFn: makePoseFn(24),
+    samples: 15,
+    ignorePairs: [["shock", "lower-arm"]],
+  });
+  assert.equal(fixed.passed, true, "shockOffsetZ=24 must clear the upper wishbone throughout the entire sweep");
+  assert.equal(fixed.violationCount, 0);
+  assert.ok(fixed.minClearance > 0, "minimum clearance margin must stay strictly positive");
+});

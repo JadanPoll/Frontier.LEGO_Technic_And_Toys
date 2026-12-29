@@ -1772,16 +1772,17 @@ function updateActiveMech(delta){
  if(activeMech.mode==="chassis-8x8"){
   for(const c of activeMech.corners){
    const bump=Math.sin(mechTime*2.6-c.z*0.015+(c.side<0?0.6:0))*12;
-   const armTilt=c.side*(bump/62);
-   c.wheel.position.y=44+bump;
+   const k=engine.solveWishboneCorner({side:c.side,z:c.z,bump,shockOffsetZ:24});
+   c.wheel.position.set(k.wheel[0],k.wheel[1],k.wheel[2]);
    c.wheel.rotation.x=mechTime*activeMech.omega;
-   c.knuckle.position.y=44+bump;
-   c.upper.position.y=58+bump*0.5;
-   c.upper.rotation.z=armTilt;
-   c.lower.position.y=26+bump*0.5;
-   c.lower.rotation.z=armTilt;
-   c.shock.position.y=76+bump*0.35;
-   c.shock.scale.y=Math.max(0.72,1-bump/110);
+   c.knuckle.position.set(k.knuckle[0],k.knuckle[1],k.knuckle[2]);
+   c.upper.position.set(k.upperMid[0],k.upperMid[1],k.upperMid[2]);
+   c.upper.rotation.z=k.armRotZ;
+   c.lower.position.set(k.lowerMid[0],k.lowerMid[1],k.lowerMid[2]);
+   c.lower.rotation.z=k.armRotZ;
+   c.shock.position.set(k.shockMid[0],k.shockMid[1],k.shockMid[2]);
+   c.shock.rotation.z=k.shockRotZ;
+   c.shock.scale.y=k.shockScaleY;
   }
   updateMechBanner(null,null,"8×8 Live · 1 compiled corner × 8 (8/8 DP hits)");
   return;
