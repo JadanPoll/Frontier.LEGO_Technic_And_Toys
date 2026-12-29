@@ -218,6 +218,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
       <details id="explodeMenu" class="tool-menu"><summary title="Explode / blow-up view" aria-label="Explode view">💥</summary><div class="tool-popover explode-popover"><div class="explode-row"><span>Explode</span><input id="explodeSlider" type="range" min="0" max="100" value="0" aria-label="Explode view"><b id="explodeVal">0%</b></div></div></details>
       <details id="presetsMenu" class="tool-menu"><summary title="Starter builds & live mechanisms" aria-label="Presets">★</summary><div class="tool-popover">
         <button class="preset-btn" data-preset="chassis-8x8">🛻 8×8 Suspension Chassis</button>
+        <button class="preset-btn" data-preset="excavator">🏗️ Hydraulic Excavator</button>
         <button class="preset-btn" data-preset="planetary">◎ Planetary 4:1</button>
         <button class="preset-btn" data-preset="four-bar">⬡ 4-Bar Linkage</button>
         <button class="preset-btn" data-preset="compiled-twin-4bar">🧩 Compiled Twin 4-Bar</button>
@@ -484,7 +485,9 @@ const parts=[
  {id:"wheel_offroad.proc",name:"Off-road wheel & tire",desc:"Heavy treaded chassis tire",radius:44,width:38,color:0x22262b,kind:"wheel",group:"Motion"},
  {id:"diff.proc",name:"Differential · 28T",desc:"Splits torque to left/right axles (ωL + ωR = 2ωC)",teeth:28,color:0x5b6775,kind:"diff",group:"Motion"},
  {id:"ujoint.proc",name:"Universal / CV joint",desc:"Transmits torque across moving suspension angles",color:0x95a3b3,kind:"ujoint",group:"Connectors"},
- {id:"tierod.proc",name:"Steering tie-rod · 4L",desc:"Links steering rack to wheel knuckle ball joint",length:88,color:0xd94b3d,kind:"tierod",group:"Connectors"}
+ {id:"tierod.proc",name:"Steering tie-rod · 4L",desc:"Links steering rack to wheel knuckle ball joint",length:88,color:0xd94b3d,kind:"tierod",group:"Connectors"},
+ {id:"turntable.proc",name:"Turntable slew ring · 56T",desc:"Heavy rotating crane & excavator waist joint",teeth:56,color:0x343d48,kind:"turntable",group:"Motion"},
+ {id:"actuator.proc",name:"Linear actuator · 5L",desc:"Hydraulic-style telescoping piston drive",length:100,color:0x8c99a8,kind:"actuator",group:"Motion"}
 ];
 const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connections=[];
 const connectors=createConnectorSystem({THREE,pitch,partMap,instances,connections});
@@ -648,6 +651,25 @@ function createMesh(def){
   const eL=new THREE.Mesh(new THREE.SphereGeometry(6.5,12,10),endMat);eL.position.x=-len/2+7;
   const eR=new THREE.Mesh(new THREE.SphereGeometry(6.5,12,10),endMat);eR.position.x=len/2-7;
   eL.castShadow=true;eR.castShadow=true;g.add(rod,eL,eR);return g;
+ }
+ if(def.kind==="turntable"){
+  const g=new THREE.Group();
+  const baseMat=new THREE.MeshStandardMaterial({color:0x222830,roughness:.5,metalness:.25});
+  const topMat=new THREE.MeshStandardMaterial({color:0xd59f1f,roughness:.4,metalness:.2});
+  const gear=new THREE.Mesh(new THREE.CylinderGeometry(42,42,10,28),baseMat);gear.castShadow=true;gear.receiveShadow=true;
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(32,7,10,28),topMat);ring.rotation.x=Math.PI/2;ring.position.y=7;ring.castShadow=true;
+  g.add(gear,ring);return g;
+ }
+ if(def.kind==="actuator"){
+  const g=new THREE.Group(),len=def.length||100;
+  const barrel=new THREE.Mesh(new THREE.CylinderGeometry(7.5,7.5,len*0.58,16),new THREE.MeshStandardMaterial({color:0x36414f,roughness:.4,metalness:.45}));
+  barrel.position.y=-len*0.21;barrel.castShadow=true;
+  const rod=new THREE.Mesh(new THREE.CylinderGeometry(4.2,4.2,len*0.62,14),new THREE.MeshStandardMaterial({color:0xd2dae2,roughness:.2,metalness:.75}));
+  rod.position.y=len*0.19;rod.castShadow=true;
+  const capMat=new THREE.MeshStandardMaterial({color:0xf2c12e,roughness:.4});
+  const cA=new THREE.Mesh(new THREE.SphereGeometry(6.5,12,10),capMat);cA.position.y=-len/2;
+  const cB=new THREE.Mesh(new THREE.SphereGeometry(6.0,12,10),capMat);cB.position.y=len/2;
+  g.add(barrel,rod,cA,cB);return g;
  }
  let geometry,material;
  if(def.kind==="beam"){geometry=beamGeometry(def.holes);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.48,metalness:.02})}
@@ -1800,6 +1822,55 @@ function loadPreset(name){
   mechPlaying=true;mechTime=0;
   camera.position.set(295,200,350);controls.target.set(0,38,0);
   msg(`8×8 Drivetrain · ${instances.length} parts · 4 diffs, 8 U-joints, Ackermann steer · ${cacheHits}/8 DP hits!`);
+ }else if(name==="excavator"){
+  assemblyName="Hydraulic Excavator";
+  // Tracked undercarriage base (two 5x7 frames + central 56T turntable slew ring!)
+  makeInstance(partMap.get("frame5x7.proc"),0,-62,Math.PI/2,{id:"track-L",step:0,y:0});
+  makeInstance(partMap.get("frame5x7.proc"),0,62,Math.PI/2,{id:"track-R",step:0,y:0});
+  const slew=makeInstance(partMap.get("turntable.proc"),0,0,0,{id:"slew-ring",step:0,y:24});
+  // Rotating turret rig holding cab, boom, stick, bucket, and 3 telescoping hydraulic actuators
+  mechRigGroup=new THREE.Group();
+  mechRigGroup.position.set(0,32,0);
+  scene.add(mechRigGroup);
+  const deck=createMesh(partMap.get("frame5x7.proc"));
+  deck.position.set(-16,0,0);deck.rotation.y=Math.PI/2;mechRigGroup.add(deck);
+  // Yellow cab shell
+  const cabMat=new THREE.MeshStandardMaterial({color:0xf2b71d,roughness:.38,metalness:.05});
+  const darkMat=new THREE.MeshStandardMaterial({color:0x242c35,roughness:.5,metalness:.2});
+  const cab=new THREE.Mesh(new THREE.BoxGeometry(58,48,46),cabMat);
+  cab.position.set(-4,38,34);cab.castShadow=true;mechRigGroup.add(cab);
+  const counterWeight=new THREE.Mesh(new THREE.BoxGeometry(54,38,94),darkMat);
+  counterWeight.position.set(-64,32,0);counterWeight.castShadow=true;mechRigGroup.add(counterWeight);
+  // Articulated Boom (pivots at turret front-center [20, 22, -6])
+  const boomPivot=new THREE.Group();boomPivot.position.set(20,22,-6);mechRigGroup.add(boomPivot);
+  const boomLen=176;
+  const boomMesh=new THREE.Mesh(new THREE.BoxGeometry(boomLen,22,22),cabMat);
+  boomMesh.position.set(boomLen/2,0,0);boomMesh.castShadow=true;boomPivot.add(boomMesh);
+  // Stick / Dipper (pivots at boom tip)
+  const stickPivot=new THREE.Group();stickPivot.position.set(boomLen,0,0);boomPivot.add(stickPivot);
+  const stickLen=132;
+  const stickMesh=new THREE.Mesh(new THREE.BoxGeometry(stickLen,16,16),cabMat);
+  stickMesh.position.set(stickLen/2,0,0);stickMesh.castShadow=true;stickPivot.add(stickMesh);
+  // Bucket (pivots at stick tip)
+  const bucketPivot=new THREE.Group();bucketPivot.position.set(stickLen,0,0);stickPivot.add(bucketPivot);
+  const bucketBody=new THREE.Mesh(new THREE.BoxGeometry(46,32,42),darkMat);
+  bucketBody.position.set(20,-10,0);bucketBody.castShadow=true;bucketPivot.add(bucketBody);
+  const bucketToothGeo=new THREE.BoxGeometry(16,6,6);
+  [-12,0,12].forEach(tz=>{
+   const tooth=new THREE.Mesh(bucketToothGeo,new THREE.MeshStandardMaterial({color:0xb8c2cc,metalness:.6,roughness:.3}));
+   tooth.position.set(46,-22,tz);tooth.castShadow=true;bucketPivot.add(tooth);
+  });
+  // 3 live telescoping hydraulic actuators driven by engine.solveActuatorTriangle!
+  const actBoomL=createMesh(partMap.get("actuator.proc"));mechRigGroup.add(actBoomL);
+  const actBoomR=createMesh(partMap.get("actuator.proc"));mechRigGroup.add(actBoomR);
+  const actStick=createMesh(partMap.get("actuator.proc"));mechRigGroup.add(actStick);
+  activeMech={
+   mode:"excavator",omega:0.85,slew,boomPivot,stickPivot,bucketPivot,
+   actBoomL,actBoomR,actStick,boomLen,stickLen,label:"Hydraulic Excavator"
+  };
+  mechPlaying=true;mechTime=0;
+  camera.position.set(260,185,295);controls.target.set(60,95,0);
+  msg("Hydraulic Excavator · 56T turntable + 3 telescoping actuators!");
  }else{
   assemblyName="Untitled build";
   makeInstance(partMap.get("32316.dat"),0,0,0,{step:0});
@@ -1817,6 +1888,42 @@ function updateActiveMech(delta){
  if(!activeMech||!mechPlaying||explodeAmount>0.01)return;
  const step=delta*mechSpeedMul;
  mechTime+=step;
+ if(activeMech.mode==="excavator"){
+  const t=mechTime*activeMech.omega;
+  const yaw=Math.sin(t*0.55)*0.75;
+  const boomAngle=0.72+Math.sin(t)*0.28;
+  const stickAngle=-1.55+Math.sin(t-0.7)*0.38;
+  const bucketAngle=-0.85+Math.cos(t)*0.45;
+  if(mechRigGroup)mechRigGroup.rotation.y=yaw;
+  activeMech.slew.rotation.y=yaw;
+  activeMech.boomPivot.rotation.z=boomAngle;
+  activeMech.stickPivot.rotation.z=stickAngle;
+  activeMech.bucketPivot.rotation.z=bucketAngle;
+  // Closed-loop boom actuators anchored between turret deck [42,10] and mid-boom
+  const bMountX=20+Math.cos(boomAngle)*82;
+  const bMountY=22+Math.sin(boomAngle)*82;
+  const aBoom=engine.solveActuatorTriangle({anchorA:[42,6,-6],anchorB:[bMountX,bMountY,-6],restLength:100});
+  activeMech.actBoomL.position.set(aBoom.mid[0],aBoom.mid[1],-22);
+  activeMech.actBoomL.rotation.z=aBoom.rotZ;
+  activeMech.actBoomL.scale.y=aBoom.scaleY;
+  activeMech.actBoomR.position.set(aBoom.mid[0],aBoom.mid[1],10);
+  activeMech.actBoomR.rotation.z=aBoom.rotZ;
+  activeMech.actBoomR.scale.y=aBoom.scaleY;
+  // Closed-loop stick actuator anchored on top of boom -> stick heel
+  const sAnchorAX=20+Math.cos(boomAngle)*108-Math.sin(boomAngle)*14;
+  const sAnchorAY=22+Math.sin(boomAngle)*108+Math.cos(boomAngle)*14;
+  const boomTipX=20+Math.cos(boomAngle)*activeMech.boomLen;
+  const boomTipY=22+Math.sin(boomAngle)*activeMech.boomLen;
+  const stickTot=boomAngle+stickAngle;
+  const sAnchorBX=boomTipX+Math.cos(stickTot)*26;
+  const sAnchorBY=boomTipY+Math.sin(stickTot)*26;
+  const aStick=engine.solveActuatorTriangle({anchorA:[sAnchorAX,sAnchorAY,-6],anchorB:[sAnchorBX,sAnchorBY,-6],restLength:100});
+  activeMech.actStick.position.set(aStick.mid[0],aStick.mid[1],-6);
+  activeMech.actStick.rotation.z=aStick.rotZ;
+  activeMech.actStick.scale.y=aStick.scaleY;
+  updateMechBanner(null,null,`Excavator · Slew ${Math.round(yaw*57.3)}° · Boom piston ${Math.round(aBoom.length)}u · Stick ${Math.round(aStick.length)}u`);
+  return;
+ }
  if(activeMech.mode==="chassis-8x8"){
   const steerBase=Math.sin(mechTime*0.85)*0.30;
   const ackFront=engine.solveSteeringAckermann({steerAngle:steerBase,wheelbase:330,trackWidth:316});

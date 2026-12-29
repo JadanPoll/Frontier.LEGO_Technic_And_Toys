@@ -646,3 +646,48 @@ test("drivetrain ports (diff, ujoint, tierod) and Ackermann steering geometry", 
   assert.ok(ack.leftAngle > ack.rightAngle, "inner wheel must turn sharper than outer wheel (Ackermann)");
   assert.ok(Number.isFinite(ack.turnRadius) && ack.turnRadius > 0);
 });
+
+test("Hydraulic Excavator class: turntable/actuator ports and closed-loop solveActuatorTriangle", () => {
+  const engine = createEngine({ THREE, partMap, pitch: PITCH });
+  const exMap = new Map([
+    ...partMap.entries(),
+    ["turntable.proc", { id: "turntable.proc", name: "Turntable 56T", kind: "turntable", teeth: 56 }],
+    ["actuator.proc", { id: "actuator.proc", name: "Actuator 5L", kind: "actuator", length: 100 }],
+    ["frame5x7.proc", { id: "frame5x7.proc", name: "Frame 5x7", kind: "frame", width: 5, length: 7 }],
+  ]);
+  const conn = createConnectorSystem({ THREE, pitch: PITCH, partMap: exMap, instances: [], connections: [] });
+
+  assert.equal(
+    conn.arePortsCompatible(
+      conn.getPortDefinition(exMap.get("turntable.proc"), "base"),
+      conn.getPortDefinition(exMap.get("frame5x7.proc"), "spine:front"),
+      "turntable-slew",
+      "revolute",
+    ),
+    true,
+  );
+  assert.equal(
+    conn.arePortsCompatible(
+      conn.getPortDefinition(exMap.get("actuator.proc"), "rod"),
+      conn.getPortDefinition(exMap.get("32316.dat"), "hole:3"),
+      "actuator-drive",
+      "prismatic",
+    ),
+    true,
+  );
+
+  // Verify boom piston extends monotonically as boom lifts from 0.44 rad -> 1.00 rad
+  const boomLow = engine.solveActuatorTriangle({
+    anchorA: [42, 6, -6],
+    anchorB: [20 + Math.cos(0.44) * 82, 22 + Math.sin(0.44) * 82, -6],
+    restLength: 100,
+  });
+  const boomHigh = engine.solveActuatorTriangle({
+    anchorA: [42, 6, -6],
+    anchorB: [20 + Math.cos(1.00) * 82, 22 + Math.sin(1.00) * 82, -6],
+    restLength: 100,
+  });
+  assert.ok(boomHigh.length > boomLow.length, "boom hydraulic piston must extend as boom lifts");
+  assert.equal(boomLow.inRange, true);
+  assert.equal(boomHigh.inRange, true);
+});

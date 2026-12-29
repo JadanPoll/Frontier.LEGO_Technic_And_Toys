@@ -10,6 +10,8 @@ const CONNECTION_TYPES = new Set([
   "diff-output",
   "ujoint-drive",
   "tie-rod-link",
+  "turntable-slew",
+  "actuator-drive",
 ]);
 
 const MOBILITY_BY_TYPE = {
@@ -22,6 +24,8 @@ const MOBILITY_BY_TYPE = {
   "diff-output": new Set(["rolling", "revolute"]),
   "ujoint-drive": new Set(["universal"]),
   "tie-rod-link": new Set(["spherical", "revolute"]),
+  "turntable-slew": new Set(["revolute"]),
+  "actuator-drive": new Set(["prismatic", "revolute"]),
 };
 
 export function createConnectorSystem({ THREE, pitch, partMap, instances, connections }) {
@@ -103,6 +107,18 @@ export function createConnectorSystem({ THREE, pitch, partMap, instances, connec
       ports.push(
         { name: "left", kind: "ball-socket", localPos: [-halfLen, 0, 0], localAxis: [0, 1, 0] },
         { name: "right", kind: "ball-socket", localPos: [halfLen, 0, 0], localAxis: [0, 1, 0] },
+      );
+    } else if (definition.kind === "turntable") {
+      ports.push(
+        { name: "base", kind: "mount", localPos: [0, -8, 0], localAxis: [0, -1, 0] },
+        { name: "top", kind: "mount", localPos: [0, 8, 0], localAxis: [0, 1, 0] },
+        { name: "teeth", kind: "gear-teeth", localPos: [0, 0, 0], localAxis: [0, 1, 0], teeth: definition.teeth || 56 },
+      );
+    } else if (definition.kind === "actuator") {
+      const halfLen = ((definition.length || 5 * pitch) / 2);
+      ports.push(
+        { name: "base", kind: "actuator-end", localPos: [0, -halfLen, 0], localAxis: [0, -1, 0] },
+        { name: "rod", kind: "actuator-end", localPos: [0, halfLen, 0], localAxis: [0, 1, 0] },
       );
     } else if (definition.kind === "angle") {
       // 2x4 90-degree bent liftarm: 4 holes along X, 1 offset along Z
@@ -237,6 +253,15 @@ export function createConnectorSystem({ THREE, pitch, partMap, instances, connec
     if (connectionType === "tie-rod-link") {
       return (portA.kind === "ball-socket" && (portB.kind === "ball-head" || portB.kind === "hole")) ||
         ((portA.kind === "ball-head" || portA.kind === "hole") && portB.kind === "ball-socket");
+    }
+    if (connectionType === "turntable-slew") {
+      return (portA.kind === "mount" && portB.kind === "mount") ||
+        (portA.kind === "mount" && portB.kind === "hole") ||
+        (portA.kind === "hole" && portB.kind === "mount");
+    }
+    if (connectionType === "actuator-drive") {
+      return (portA.kind === "actuator-end" && portB.kind === "hole") ||
+        (portA.kind === "hole" && portB.kind === "actuator-end");
     }
     return false;
   }

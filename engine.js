@@ -802,6 +802,41 @@ export function createEngine({ THREE, partMap = new Map(), pitch = 22 }) {
     };
   }
 
+  /**
+   * Solve a closed-loop linear actuator / hydraulic piston spanning two anchor
+   * points A and B (works for ANY boom, stick, bucket, dump bed, or crane!).
+   */
+  function solveActuatorTriangle({
+    anchorA = [0, 0, 0],
+    anchorB = [0, 100, 0],
+    restLength = 100,
+    minLength = 55,
+    maxLength = 165,
+  } = {}) {
+    const dx = anchorB[0] - anchorA[0];
+    const dy = anchorB[1] - anchorA[1];
+    const dz = anchorB[2] - anchorA[2];
+    const length = Math.hypot(dx, dy, dz);
+    const inRange = length >= minLength && length <= maxLength;
+    const mid = [
+      (anchorA[0] + anchorB[0]) / 2,
+      (anchorA[1] + anchorB[1]) / 2,
+      (anchorA[2] + anchorB[2]) / 2,
+    ];
+    // Quaternion/Euler hint for planar XY alignment (+Y pointing from A -> B)
+    const rotZ = -Math.atan2(dx, dy);
+    return {
+      anchorA,
+      anchorB,
+      mid,
+      length: Number(length.toFixed(3)),
+      extension: Number((length - restLength).toFixed(3)),
+      scaleY: Math.max(0.45, length / restLength),
+      rotZ,
+      inRange,
+    };
+  }
+
   return Object.freeze({
     createBody,
     setFixed,
@@ -819,6 +854,7 @@ export function createEngine({ THREE, partMap = new Map(), pitch = 22 }) {
     solveWishboneCorner,
     solveLinearConstraints,
     solveSteeringAckermann,
+    solveActuatorTriangle,
     gearPitchRadius,
   });
 }
