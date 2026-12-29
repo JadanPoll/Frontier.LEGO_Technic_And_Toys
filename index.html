@@ -219,6 +219,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
       <details id="presetsMenu" class="tool-menu"><summary title="Starter builds & live mechanisms" aria-label="Presets">★</summary><div class="tool-popover">
         <button class="preset-btn" data-preset="planetary">◎ Planetary 4:1</button>
         <button class="preset-btn" data-preset="four-bar">⬡ 4-Bar Linkage</button>
+        <button class="preset-btn" data-preset="compiled-twin-4bar">🧩 Compiled Twin 4-Bar</button>
         <button class="preset-btn" data-preset="robot-arm">🦾 N-Joint Arm</button>
         <button class="preset-btn" data-preset="unbraced-challenge">⚡ Unbraced Gearbox</button>
         <button class="preset-btn" data-preset="rack-pinion">⚙ Rack &amp; Pinion</button>
@@ -367,7 +368,7 @@ try {
   const fallbackRoot = revision
     ? "https://raw.githack.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/" + revision + "/"
     : "./";
-  const moduleNames = ["three", "connectors.js", "engine.js", "build-language.js", "history.js", "release.js", "OrbitControls.js", "LDrawLoader.js"];
+  const moduleNames = ["three", "connectors.js", "engine.js", "build-language.js", "compiler.js", "history.js", "release.js", "OrbitControls.js", "LDrawLoader.js"];
   window.__LEGO_IMPORT_RESULTS__ = moduleNames.map((module) => ({ module, state: "loading", source: null, url: null, error: null }));
   const recordImport = (module, state, source, url, error = null) => {
     const index = window.__LEGO_IMPORT_RESULTS__.findIndex((row) => row.module === module);
@@ -403,6 +404,7 @@ try {
     ["connectors.js", sourceRoot + "connectors.js", ["createConnectorSystem", "BEAM_THICKNESS"], () => importProjectModule("connectors.js")],
     ["engine.js", sourceRoot + "engine.js", ["createEngine", "gearPitchRadius"], () => importProjectModule("engine.js")],
     ["build-language.js", sourceRoot + "build-language.js", ["createBuildLanguage"], () => importProjectModule("build-language.js")],
+    ["compiler.js", sourceRoot + "compiler.js", ["createMechanismCompiler"], () => importProjectModule("compiler.js")],
     ["history.js", sourceRoot + "history.js", ["createHistory"], () => importProjectModule("history.js")],
     ["release.js", sourceRoot + "release.js", ["APP_VERSION", "buildCommit", "initializeReleaseBadge"], () => importProjectModule("release.js")],
     ["OrbitControls.js", threeRoot + "examples/jsm/controls/OrbitControls.js", ["OrbitControls"], () => import(threeRoot + "examples/jsm/controls/OrbitControls.js")],
@@ -437,10 +439,11 @@ try {
 }
 if (dependencies) {
  try {
-  const [THREE, connectorModule, engineModule, buildLanguageModule, historyModule, releaseModule, orbitModule, ldrawModule] = dependencies;
+  const [THREE, connectorModule, engineModule, buildLanguageModule, compilerModule, historyModule, releaseModule, orbitModule, ldrawModule] = dependencies;
   const { BEAM_THICKNESS, createConnectorSystem } = connectorModule;
   const { createEngine } = engineModule;
   const { createBuildLanguage } = buildLanguageModule;
+  const { createMechanismCompiler } = compilerModule;
   const { createHistory } = historyModule;
   const { APP_VERSION, buildCommit, initializeReleaseBadge } = releaseModule;
   const { OrbitControls } = orbitModule;
@@ -477,6 +480,7 @@ const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connectio
 const connectors=createConnectorSystem({THREE,pitch,partMap,instances,connections});
 const engine=createEngine({THREE,partMap,pitch});
 const buildLanguage=createBuildLanguage({partMap,connectors,pitch});
+const compiler=createMechanismCompiler({THREE,connectors,partMap,pitch});
 let selected=null, placing=null, nextInstanceId=1, currentStep=0, sequencePreview=false, previewStepIndex=0, workPlane="XZ", assemblyName="Untitled build", dragState=null, holdState=null, snapMarker=null, lastPartTap=null, activeMotionId=null, activePartGroup="All";
 const motionTracks=[],poseChain=[];
 let poseChainPlaying=false,poseChainElapsed=0,poseChainSpeed=1;
@@ -1542,6 +1546,64 @@ function loadPreset(name){
   select(b2);toggleMotionFor(b2,b2.position.clone());
   camera.position.set(125,135,165);controls.target.set(0,12,0);
   msg("Twin-Beam Hinge · long pin spans both beams!");
+ }else if(name==="compiled-twin-4bar"){
+  assemblyName="Compiled Twin 4-Bar";
+  const fourBarUnit={
+   language:"frontier.lego.build",
+   version:"0.1",
+   assembly:{id:"four-bar-unit",name:"4-Bar Submechanism",coordinateUnit:"stud"},
+   parts:[
+    {id:"ground",part:"32524.dat",assemblyId:"four-bar-unit",step:0,pose:{position:[0,0,0],rotation:[0,0,0]}},
+    {id:"crank",part:"32523.dat",assemblyId:"four-bar-unit",step:1,pose:{position:[-2,0,1],rotation:[0,Math.PI/2,0]}},
+    {id:"rocker",part:"32316.dat",assemblyId:"four-bar-unit",step:1,pose:{position:[2,0,2],rotation:[0,Math.PI/2,0]}},
+    {id:"coupler",part:"32316.dat",assemblyId:"four-bar-unit",step:2,pose:{position:[0,0,3],rotation:[0,0,0]}},
+    {id:"pin-o2",part:"2780.dat",assemblyId:"four-bar-unit",step:1,pose:{position:[-2,0,0],rotation:[0,0,0]}},
+    {id:"pin-o4",part:"2780.dat",assemblyId:"four-bar-unit",step:1,pose:{position:[2,0,0],rotation:[0,0,0]}},
+    {id:"pin-b",part:"2780.dat",assemblyId:"four-bar-unit",step:2,pose:{position:[-2,0,2],rotation:[0,0,0]}},
+    {id:"pin-c",part:"2780.dat",assemblyId:"four-bar-unit",step:2,pose:{position:[2,0,4],rotation:[0,0,0]}}
+   ],
+   connections:[
+    {id:"c1",type:"pin-through-hole",from:{partId:"pin-o2",port:"shaft",offset:0},to:{partId:"ground",port:"hole:2"},mobility:"fixed"},
+    {id:"c2",type:"pin-through-hole",from:{partId:"pin-o4",port:"shaft",offset:0},to:{partId:"ground",port:"hole:6"},mobility:"fixed"},
+    {id:"c3",type:"pin-through-hole",from:{partId:"pin-b",port:"shaft",offset:0},to:{partId:"crank",port:"hole:1"},mobility:"revolute"},
+    {id:"c4",type:"pin-through-hole",from:{partId:"pin-c",port:"shaft",offset:0},to:{partId:"rocker",port:"hole:1"},mobility:"revolute"}
+   ],
+   exports:{
+    ground_left:{partId:"ground",port:"hole:1"},
+    ground_right:{partId:"ground",port:"hole:7"},
+    coupler_mid:{partId:"coupler",port:"hole:3"}
+   }
+  };
+  const objA=compiler.compileModule(fourBarUnit);
+  const objB=compiler.compileModule(fourBarUnit);
+  const tieBarUnit={
+   language:"frontier.lego.build",
+   version:"0.1",
+   assembly:{id:"tie-bar",name:"Coupler Tie",coordinateUnit:"stud"},
+   parts:[{id:"tie-pin",part:"2780.dat",assemblyId:"tie-bar",step:0,pose:{position:[0,0,0],rotation:[0,0,0]}}],
+   connections:[],
+   exports:{shaft:{partId:"tie-pin",port:"shaft"}}
+  };
+  const tieObj=compiler.compileModule(tieBarUnit);
+  const linked=compiler.linkModules({
+   name:"Compiled Twin 4-Bar",
+   instances:[
+    {id:"left-4bar",object:objA,pose:{position:[-4.5,0,0],rotation:[0,0,0]}},
+    {id:"right-4bar",object:objB,pose:{position:[4.5,0,0],rotation:[0,0,0]}},
+    {id:"tie",object:tieObj,pose:{position:[-4.5,0,3],rotation:[0,0,0]}}
+   ],
+   links:[
+    {id:"link-left-coupler",type:"pin-through-hole",mobility:"revolute",from:{instanceId:"tie",port:"shaft"},to:{instanceId:"left-4bar",port:"coupler_mid"}}
+   ],
+   ground:{instanceId:"left-4bar",partId:"ground"}
+  });
+  for(const item of linked.flattenedDocument.parts){
+   const def=partMap.get(item.part),pos=item.pose.position,rot=item.pose.rotation;
+   makeInstance(def,pos[0]*pitch,pos[2]*pitch,rot[1],{id:item.id,step:item.step,y:pos[1]*pitch,rotation:rot});
+  }
+  connections.push(...linked.flattenedDocument.connections);
+  camera.position.set(170,175,230);controls.target.set(0,12,24);
+  msg(`Compiled Twin 4-Bar · ${linked.stats.rawParts} parts → ${linked.stats.condensedBodies} bodies · DP cache hits: ${linked.stats.cacheHits}`);
  }else{
   assemblyName="Untitled build";
   makeInstance(partMap.get("32316.dat"),0,0,0,{step:0});

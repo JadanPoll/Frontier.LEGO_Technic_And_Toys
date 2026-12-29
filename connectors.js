@@ -1,10 +1,166 @@
 export const BEAM_THICKNESS = 20;
 
+const CONNECTION_TYPES = new Set([
+  "pin-through-hole",
+  "axle-through-hole",
+  "axle-in-hub",
+  "gear-mesh",
+]);
+
+const MOBILITY_BY_TYPE = {
+  "pin-through-hole": new Set(["fixed", "revolute"]),
+  "axle-through-hole": new Set(["revolute"]),
+  "axle-in-hub": new Set(["fixed"]),
+  "gear-mesh": new Set(["rolling"]),
+};
+
 export function createConnectorSystem({ THREE, pitch, partMap, instances, connections }) {
+  function getPartPorts(definition) {
+    if (!definition) return [];
+    if (Array.isArray(definition.ports)) return definition.ports;
+
+    const ports = [];
+    if (definition.kind === "beam" || definition.kind === "rack") {
+      const count = definition.holes || 0;
+      for (let i = 0; i < count; i++) {
+        ports.push({
+          name: "hole:" + (i + 1),
+          kind: "hole",
+          localPos: [(i - (count - 1) / 2) * pitch, 0, 0],
+          localAxis: [0, 1, 0],
+        });
+      }
+      if (definition.kind === "rack") {
+        ports.push({
+          name: "teeth",
+          kind: "rack-teeth",
+          localPos: [0, 0, 0],
+          localAxis: [0, 1, 0],
+        });
+      }
+    } else if (definition.kind === "angle") {
+      // 2x4 90-degree bent liftarm: 4 holes along X, 1 offset along Z
+      for (let i = 0; i < 4; i++) {
+        ports.push({
+          name: "hole:" + (i + 1),
+          kind: "hole",
+          localPos: [(i - 1.5) * pitch, 0, 0],
+          localAxis: [0, 1, 0],
+        });
+      }
+      ports.push({
+        name: "hole:5",
+        kind: "hole",
+        localPos: [-1.5 * pitch, 0, pitch],
+        localAxis: [0, 1, 0],
+      });
+    } else if (definition.kind === "pin") {
+      ports.push({
+        name: "shaft",
+        kind: "pin-shaft",
+        localPos: [0, 0, 0],
+        localAxis: [0, 1, 0],
+        length: definition.length || BEAM_THICKNESS * 1.8,
+      });
+    } else if (definition.kind === "axle") {
+      ports.push({
+        name: "shaft",
+        kind: "axle-shaft",
+        localPos: [0, 0, 0],
+        localAxis: [0, 1, 0],
+        length: definition.length || 44,
+      });
+    } else if (definition.kind === "bush") {
+      ports.push({
+        name: "hub",
+        kind: "axle-bore",
+        localPos: [0, 0, 0],
+        localAxis: [0, 1, 0],
+      });
+    } else if (definition.kind === "gear") {
+      ports.push(
+        {
+          name: "hub",
+          kind: "axle-bore",
+          localPos: [0, 0, 0],
+          localAxis: [0, 1, 0],
+        },
+        {
+          name: "teeth",
+          kind: "gear-teeth",
+          localPos: [0, 0, 0],
+          localAxis: [0, 1, 0],
+          teeth: definition.teeth || 12,
+        },
+      );
+    } else if (definition.kind === "ring") {
+      ports.push(
+        {
+          name: "mount",
+          kind: "mount",
+          localPos: [0, 0, 0],
+          localAxis: [0, 1, 0],
+        },
+        {
+          name: "teeth",
+          kind: "gear-teeth",
+          localPos: [0, 0, 0],
+          localAxis: [0, 1, 0],
+          teeth: definition.teeth || 36,
+          internal: true,
+        },
+      );
+    } else if (definition.kind === "worm") {
+      ports.push(
+        {
+          name: "hub",
+          kind: "axle-bore",
+          localPos: [0, 0, 0],
+          localAxis: [1, 0, 0],
+        },
+        {
+          name: "thread",
+          kind: "worm-thread",
+          localPos: [0, 0, 0],
+          localAxis: [1, 0, 0],
+        },
+      );
+    }
+    return ports;
+  }
+
+  function getPortDefinition(definition, portName) {
+    return getPartPorts(definition).find((p) => p.name === portName) || null;
+  }
+
+  function arePortsCompatible(portA, portB, connectionType, mobility) {
+    if (!portA || !portB || !CONNECTION_TYPES.has(connectionType)) return false;
+    const allowedMobilities = MOBILITY_BY_TYPE[connectionType];
+    if (!allowedMobilities || !allowedMobilities.has(mobility)) return false;
+
+    if (connectionType === "pin-through-hole") {
+      return portA.kind === "pin-shaft" && portB.kind === "hole";
+    }
+    if (connectionType === "axle-through-hole") {
+      return portA.kind === "axle-shaft" && portB.kind === "hole";
+    }
+    if (connectionType === "axle-in-hub") {
+      return portA.kind === "axle-shaft" && portB.kind === "axle-bore";
+    }
+    if (connectionType === "gear-mesh") {
+      const gearLike = new Set(["gear-teeth", "rack-teeth", "worm-thread"]);
+      return gearLike.has(portA.kind) && gearLike.has(portB.kind);
+    }
+    return false;
+  }
+
   function beamHolePosition(beam, holeIndex) {
     const definition = partMap.get(beam.userData.partId);
-    const localX = (holeIndex - (definition.holes - 1) / 2) * pitch;
-    return new THREE.Vector3(localX, 0, 0)
+    const port = getPortDefinition(definition, "hole:" + (holeIndex + 1));
+    const localX = port ? port.localPos[0] : (holeIndex - (definition.holes - 1) / 2) * pitch;
+    const localY = port ? port.localPos[1] : 0;
+    const localZ = port ? port.localPos[2] : 0;
+    return new THREE.Vector3(localX, localY, localZ)
       .applyQuaternion(beam.quaternion)
       .add(beam.position);
   }
@@ -38,16 +194,19 @@ export function createConnectorSystem({ THREE, pitch, partMap, instances, connec
 
     for (const beam of instances) {
       const definition = partMap.get(beam.userData.partId);
-      if (definition?.kind !== "beam") continue;
+      const holes = getPartPorts(definition).filter((p) => p.kind === "hole");
+      if (!holes.length) continue;
 
-      for (let holeIndex = 0; holeIndex < definition.holes; holeIndex++) {
-        const port = "hole:" + (holeIndex + 1);
+      for (let holeIndex = 0; holeIndex < holes.length; holeIndex++) {
+        const port = holes[holeIndex].name;
         const occupied = connections.some((link) =>
           link.to.partId === beam.userData.id && link.to.port === port
         );
         if (occupied) continue;
 
-        const position = beamHolePosition(beam, holeIndex);
+        const position = new THREE.Vector3(...holes[holeIndex].localPos)
+          .applyQuaternion(beam.quaternion)
+          .add(beam.position);
         const distance = point.distanceTo(position);
         if (distance < bestDistance) {
           bestDistance = distance;
@@ -110,7 +269,7 @@ export function createConnectorSystem({ THREE, pitch, partMap, instances, connec
     return bestDistance < 14 ? best : null;
   }
 
-  function connectSecondBeam(beam, join) {
+  function connectSecondBeam(beam, join, mobility = "fixed") {
     const offset = join.sign * BEAM_THICKNESS / (2 * pitch);
     const shift = join.axis.clone()
       .multiplyScalar(join.sign * BEAM_THICKNESS / 2);
@@ -125,7 +284,7 @@ export function createConnectorSystem({ THREE, pitch, partMap, instances, connec
         partId: beam.userData.id,
         port: "hole:" + (join.holeIndex + 1),
       },
-      mobility: "fixed",
+      mobility,
     };
     connections.push(connection);
     return connection;
@@ -136,67 +295,75 @@ export function createConnectorSystem({ THREE, pitch, partMap, instances, connec
     const linksByPin = new Map();
 
     for (const link of links) {
-      const pin = partsById.get(link?.from?.partId);
-      const beam = partsById.get(link?.to?.partId);
-      const match = /^hole:(\d+)$/.exec(link?.to?.port || "");
+      const fromPart = partsById.get(link?.from?.partId);
+      const toPart = partsById.get(link?.to?.partId);
       if (
-        link?.type !== "pin-through-hole" ||
-        link?.mobility !== "fixed" ||
-        !pin ||
-        !beam ||
-        pin.id === beam.id ||
-        link.from.port !== "shaft" ||
-        !match
+        !link ||
+        !CONNECTION_TYPES.has(link.type) ||
+        !fromPart ||
+        !toPart ||
+        fromPart.id === toPart.id ||
+        typeof link.from?.port !== "string" ||
+        typeof link.to?.port !== "string"
       ) {
         throw new Error("A connection has an unsupported type or endpoint.");
       }
 
-      const pinDefinition = partMap.get(pin.part);
-      const beamDefinition = partMap.get(beam.part);
-      const holeIndex = Number(match[1]) - 1;
-      if (
-        pinDefinition?.kind !== "pin" ||
-        beamDefinition?.kind !== "beam" ||
-        holeIndex < 0 ||
-        holeIndex >= beamDefinition.holes
-      ) {
-        throw new Error("A pin connection refers to an incompatible part or beam hole.");
+      const fromDef = partMap.get(fromPart.part);
+      const toDef = partMap.get(toPart.part);
+      const fromPort = getPortDefinition(fromDef, link.from.port);
+      const toPort = getPortDefinition(toDef, link.to.port);
+      if (!arePortsCompatible(fromPort, toPort, link.type, link.mobility)) {
+        throw new Error(
+          `Incompatible connection ${link.type} (${link.mobility}) between ${link.from.port} and ${link.to.port}.`,
+        );
       }
 
-      const key = beam.id + ":" + holeIndex;
-      if (occupiedHoles.has(key)) {
-        throw new Error("More than one pin is connected to the same beam hole.");
-      }
-      occupiedHoles.add(key);
+      if (link.type === "pin-through-hole") {
+        const match = /^hole:(\d+)$/.exec(link.to.port);
+        if (!match) {
+          throw new Error("A pin connection refers to an incompatible part or beam hole.");
+        }
+        const holeIndex = Number(match[1]) - 1;
+        const key = toPart.id + ":" + holeIndex;
+        if (occupiedHoles.has(key)) {
+          throw new Error("More than one pin is connected to the same beam hole.");
+        }
+        occupiedHoles.add(key);
 
-      const offset = link.from.offset ?? 0;
-      if (!Number.isFinite(offset) || Math.abs(offset) > 0.6) {
-        throw new Error("A pin connection has an invalid shaft offset.");
-      }
-      const pinLinks = linksByPin.get(pin.id) || [];
-      pinLinks.push(link);
-      if (pinLinks.length > 2) {
-        throw new Error("A pin cannot join more than two beam holes.");
-      }
-      linksByPin.set(pin.id, pinLinks);
+        const offset = link.from.offset ?? 0;
+        if (!Number.isFinite(offset) || Math.abs(offset) > 0.6) {
+          throw new Error("A pin connection has an invalid shaft offset.");
+        }
+        const pinLinks = linksByPin.get(fromPart.id) || [];
+        pinLinks.push(link);
+        if (pinLinks.length > 2) {
+          throw new Error("A pin cannot join more than two beam holes.");
+        }
+        linksByPin.set(fromPart.id, pinLinks);
 
-      const beamRotation = new THREE.Euler(...beam.pose.rotation, "XYZ");
-      const pinRotation = new THREE.Euler(...pin.pose.rotation, "XYZ");
-      const localX = holeIndex - (beamDefinition.holes - 1) / 2;
-      const holePosition = new THREE.Vector3(localX, 0, 0)
-        .applyEuler(beamRotation)
-        .add(new THREE.Vector3(...beam.pose.position));
-      const pinAxis = new THREE.Vector3(0, 1, 0).applyEuler(pinRotation);
-      const holeAxis = new THREE.Vector3(0, 1, 0).applyEuler(beamRotation);
-      const expectedPinPosition = holePosition
-        .addScaledVector(pinAxis, -offset * pitch);
-      const actualPinPosition = new THREE.Vector3(...pin.pose.position);
+        const beamRotation = new THREE.Euler(...toPart.pose.rotation, "XYZ");
+        const pinRotation = new THREE.Euler(...fromPart.pose.rotation, "XYZ");
+        const holeLocal = toPort.localPos;
+        const holePosition = new THREE.Vector3(
+          holeLocal[0] / pitch,
+          holeLocal[1] / pitch,
+          holeLocal[2] / pitch,
+        )
+          .applyEuler(beamRotation)
+          .add(new THREE.Vector3(...toPart.pose.position));
+        const pinAxis = new THREE.Vector3(...fromPort.localAxis).applyEuler(pinRotation);
+        const holeAxis = new THREE.Vector3(...toPort.localAxis).applyEuler(beamRotation);
+        const expectedPinPosition = holePosition
+          .addScaledVector(pinAxis, -offset * pitch);
+        const actualPinPosition = new THREE.Vector3(...fromPart.pose.position);
 
-      if (
-        actualPinPosition.distanceTo(expectedPinPosition) > 0.01 ||
-        Math.abs(pinAxis.dot(holeAxis)) < 0.999
-      ) {
-        throw new Error("A pin connection does not align with its beam hole and axis.");
+        if (
+          actualPinPosition.distanceTo(expectedPinPosition) > 0.01 ||
+          Math.abs(pinAxis.dot(holeAxis)) < 0.999
+        ) {
+          throw new Error("A pin connection does not align with its beam hole and axis.");
+        }
       }
     }
 
@@ -213,9 +380,12 @@ export function createConnectorSystem({ THREE, pitch, partMap, instances, connec
 
   return Object.freeze({
     alignPinToHole,
+    arePortsCompatible,
     beamHoleAxis,
     connectSecondBeam,
     freePinJoin,
+    getPartPorts,
+    getPortDefinition,
     nearestBeamHole,
     validateConnections,
   });

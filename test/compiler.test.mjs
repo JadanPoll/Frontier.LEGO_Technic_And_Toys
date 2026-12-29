@@ -1,0 +1,233 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { createConnectorSystem } from "../connectors.js";
+import { createBuildLanguage } from "../build-language.js";
+import { createMechanismCompiler } from "../compiler.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, "..");
+
+// Minimal Three.js math shim for headless Node verification
+const THREE = (() => {
+  class Vector3 {
+    constructor(x = 0, y = 0, z = 0) {
+      this.x = x;
+      this.y = y;
+      this.z = z;
+    }
+    set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+    clone() { return new Vector3(this.x, this.y, this.z); }
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; }
+    add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; }
+    sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; }
+    multiplyScalar(s) { this.x *= s; this.y *= s; this.z *= s; return this; }
+    divideScalar(s) { this.x /= s; this.y /= s; this.z /= s; return this; }
+    addScaledVector(v, s) { this.x += v.x * s; this.y += v.y * s; this.z += v.z * s; return this; }
+    dot(v) { return this.x * v.x + this.y * v.y + this.z * v.z; }
+    length() { return Math.hypot(this.x, this.y, this.z); }
+    distanceTo(v) { return Math.hypot(this.x - v.x, this.y - v.y, this.z - v.z); }
+    normalize() {
+      const l = this.length() || 1;
+      this.x /= l; this.y /= l; this.z /= l;
+      return this;
+    }
+    applyQuaternion(q) {
+      const x = this.x, y = this.y, z = this.z;
+      const qx = q.x, qy = q.y, qz = q.z, qw = q.w;
+      const ix = qw * x + qy * z - qz * y;
+      const iy = qw * y + qz * x - qx * z;
+      const iz = qw * z + qx * y - qy * x;
+      const iw = -qx * x - qy * y - qz * z;
+      this.x = ix * qw + iw * -qx + iy * -qz - iz * -qy;
+      this.y = iy * qw + iw * -qy + iz * -qx - ix * -qz;
+      this.z = iz * qw + iw * -qz + ix * -qy - iy * -qx;
+      return this;
+    }
+    applyEuler(e) {
+      return this.applyQuaternion(new Quaternion().setFromEuler(e));
+    }
+  }
+
+  class Euler {
+    constructor(x = 0, y = 0, z = 0, order = "XYZ") {
+      this.x = x; this.y = y; this.z = z; this.order = order;
+    }
+    setFromQuaternion(q) {
+      const m11 = 1 - 2 * (q.y * q.y + q.z * q.z);
+      const m12 = 2 * (q.x * q.y - q.z * q.w);
+      const m13 = 2 * (q.x * q.z + q.y * q.w);
+      const m22 = 1 - 2 * (q.x * q.x + q.z * q.z);
+      const m23 = 2 * (q.y * q.z - q.x * q.w);
+      const m32 = 2 * (q.y * q.z + q.x * q.w);
+      const m33 = 1 - 2 * (q.x * q.x + q.y * q.y);
+      this.y = Math.asin(Math.max(-1, Math.min(1, m13)));
+      if (Math.abs(m13) < 0.9999999) {
+        this.x = Math.atan2(-m23, m33);
+        this.z = Math.atan2(-m12, m11);
+      } else {
+        this.x = Math.atan2(m32, m22);
+        this.z = 0;
+      }
+      return this;
+    }
+  }
+
+  class Quaternion {
+    constructor(x = 0, y = 0, z = 0, w = 1) {
+      this.x = x; this.y = y; this.z = z; this.w = w;
+    }
+    clone() { return new Quaternion(this.x, this.y, this.z, this.w); }
+    invert() { this.x = -this.x; this.y = -this.y; this.z = -this.z; return this; }
+    setFromEuler(e) {
+      const c1 = Math.cos(e.x / 2), c2 = Math.cos(e.y / 2), c3 = Math.cos(e.z / 2);
+      const s1 = Math.sin(e.x / 2), s2 = Math.sin(e.y / 2), s3 = Math.sin(e.z / 2);
+      this.x = s1 * c2 * c3 + c1 * s2 * s3;
+      this.y = c1 * s2 * c3 - s1 * c2 * s3;
+      this.z = c1 * c2 * s3 + s1 * s2 * c3;
+      this.w = c1 * c2 * c3 - s1 * s2 * s3;
+      return this;
+    }
+    multiply(b) {
+      const ax = this.x, ay = this.y, az = this.z, aw = this.w;
+      const bx = b.x, by = b.y, bz = b.z, bw = b.w;
+      this.x = ax * bw + aw * bx + ay * bz - az * by;
+      this.y = ay * bw + aw * by + az * bx - ax * bz;
+      this.z = az * bw + aw * bz + ax * by - ay * bx;
+      this.w = aw * bw - ax * bx - ay * by - az * bz;
+      return this;
+    }
+  }
+
+  return { Vector3, Euler, Quaternion };
+})();
+
+const PITCH = 22;
+const catalog = [
+  { id: "beam5", name: "Technic beam 5L", kind: "beam", holes: 5 },
+  { id: "pin", name: "Friction pin", kind: "pin" },
+  { id: "32523.dat", name: "Technic beam 3L", kind: "beam", holes: 3 },
+  { id: "32316.dat", name: "Technic beam 5L", kind: "beam", holes: 5 },
+  { id: "32524.dat", name: "Technic beam 7L", kind: "beam", holes: 7 },
+  { id: "2780.dat", name: "Friction pin", kind: "pin" },
+  { id: "3705.dat", name: "Cross axle 4L", kind: "axle", length: 44 },
+  { id: "32270.dat", name: "Bevel gear 12T", kind: "gear", teeth: 12 },
+];
+const partMap = new Map(catalog.map((p) => [p.id, p]));
+const connectors = createConnectorSystem({ THREE, pitch: PITCH, partMap, instances: [], connections: [] });
+const buildLanguage = createBuildLanguage({ partMap, connectors, pitch: PITCH });
+const compiler = createMechanismCompiler({ THREE, connectors, partMap, pitch: PITCH });
+
+test("backward compatibility: pinned-beam.lbl.json validates", () => {
+  const raw = fs.readFileSync(path.join(repoRoot, "build-language/examples/pinned-beam.lbl.json"), "utf8");
+  const doc = JSON.parse(raw);
+  const validated = buildLanguage.validate(doc);
+  assert.equal(validated.parts.length, 2);
+});
+
+test("declarative ports and multi-joint compatibility", () => {
+  const gearPorts = connectors.getPartPorts(partMap.get("32270.dat"));
+  assert.deepEqual(gearPorts.map((p) => p.name), ["hub", "teeth"]);
+
+  const axleShaft = connectors.getPortDefinition(partMap.get("3705.dat"), "shaft");
+  const gearHub = connectors.getPortDefinition(partMap.get("32270.dat"), "hub");
+  const beamHole = connectors.getPortDefinition(partMap.get("32316.dat"), "hole:1");
+
+  assert.equal(connectors.arePortsCompatible(axleShaft, gearHub, "axle-in-hub", "fixed"), true);
+  assert.equal(connectors.arePortsCompatible(axleShaft, beamHole, "axle-through-hole", "revolute"), true);
+  assert.equal(connectors.arePortsCompatible(axleShaft, gearHub, "pin-through-hole", "fixed"), false);
+});
+
+test("compiler DP memoization, rigid condensation, and cross-module linking", () => {
+  compiler.clearCache();
+
+  const fourBarUnit = {
+    language: "frontier.lego.build",
+    version: "0.1",
+    assembly: { id: "four-bar-unit", name: "4-Bar Submechanism", coordinateUnit: "stud" },
+    parts: [
+      { id: "ground", part: "32524.dat", assemblyId: "four-bar-unit", step: 0, pose: { position: [0, 0, 0], rotation: [0, 0, 0] } },
+      { id: "crank", part: "32523.dat", assemblyId: "four-bar-unit", step: 1, pose: { position: [-2, 0, 1], rotation: [0, Math.PI / 2, 0] } },
+      { id: "rocker", part: "32316.dat", assemblyId: "four-bar-unit", step: 1, pose: { position: [2, 0, 2], rotation: [0, Math.PI / 2, 0] } },
+      { id: "coupler", part: "32316.dat", assemblyId: "four-bar-unit", step: 2, pose: { position: [0, 0, 3], rotation: [0, 0, 0] } },
+      { id: "pin-o2", part: "2780.dat", assemblyId: "four-bar-unit", step: 1, pose: { position: [-2, 0, 0], rotation: [0, 0, 0] } },
+      { id: "pin-o4", part: "2780.dat", assemblyId: "four-bar-unit", step: 1, pose: { position: [2, 0, 0], rotation: [0, 0, 0] } },
+      { id: "pin-b", part: "2780.dat", assemblyId: "four-bar-unit", step: 2, pose: { position: [-2, 0, 2], rotation: [0, 0, 0] } },
+      { id: "pin-c", part: "2780.dat", assemblyId: "four-bar-unit", step: 2, pose: { position: [2, 0, 4], rotation: [0, 0, 0] } },
+    ],
+    connections: [
+      { id: "c1", type: "pin-through-hole", from: { partId: "pin-o2", port: "shaft", offset: 0 }, to: { partId: "ground", port: "hole:2" }, mobility: "fixed" },
+      { id: "c2", type: "pin-through-hole", from: { partId: "pin-o4", port: "shaft", offset: 0 }, to: { partId: "ground", port: "hole:6" }, mobility: "fixed" },
+      { id: "c3", type: "pin-through-hole", from: { partId: "pin-b", port: "shaft", offset: 0 }, to: { partId: "crank", port: "hole:1" }, mobility: "revolute" },
+      { id: "c4", type: "pin-through-hole", from: { partId: "pin-c", port: "shaft", offset: 0 }, to: { partId: "rocker", port: "hole:1" }, mobility: "revolute" },
+    ],
+    exports: {
+      ground_left: { partId: "ground", port: "hole:1" },
+      coupler_mid: { partId: "coupler", port: "hole:3" },
+    },
+  };
+
+  const objA = compiler.compileModule(fourBarUnit);
+  const objB = compiler.compileModule(fourBarUnit);
+
+  assert.equal(objA, objB, "identical submechanism should return memoized CompiledObject");
+  assert.equal(compiler.getStats().cacheHits, 1);
+  assert.equal(compiler.getStats().cacheMisses, 1);
+  assert.equal(objA.metrics.rawParts, 8);
+  assert.equal(objA.metrics.condensedBodies, 6, "2 fixed pins should condense into ground");
+  assert.equal(objA.metrics.activeJoints, 2);
+
+  const tieUnit = {
+    language: "frontier.lego.build",
+    version: "0.1",
+    assembly: { id: "tie", name: "Tie", coordinateUnit: "stud" },
+    parts: [{ id: "tie-pin", part: "2780.dat", assemblyId: "tie", step: 0, pose: { position: [0, 0, 0], rotation: [0, 0, 0] } }],
+    connections: [],
+    exports: { shaft: { partId: "tie-pin", port: "shaft" } },
+  };
+  const tieObj = compiler.compileModule(tieUnit);
+
+  const linked = compiler.linkModules({
+    name: "Linked Twin 4-Bar",
+    instances: [
+      { id: "left", object: objA, pose: { position: [-4.5, 0, 0], rotation: [0, 0, 0] } },
+      { id: "right", object: objB, pose: { position: [4.5, 0, 0], rotation: [0, 0, 0] } },
+      { id: "tie", object: tieObj, pose: { position: [-4.5, 0, 3], rotation: [0, 0, 0] } },
+    ],
+    links: [
+      {
+        id: "link-1",
+        type: "pin-through-hole",
+        mobility: "revolute",
+        from: { instanceId: "tie", port: "shaft" },
+        to: { instanceId: "left", port: "coupler_mid" },
+      },
+    ],
+    ground: { instanceId: "left", partId: "ground" },
+  });
+
+  assert.equal(linked.stats.rawParts, 17);
+  assert.equal(linked.stats.condensedBodies, 13);
+  assert.equal(linked.stats.boundaryLinks, 1);
+
+  // Flattened document must pass LBL 0.1 validation!
+  const validated = buildLanguage.validate(linked.flattenedDocument);
+  assert.equal(validated.parts.length, 17);
+
+  // Linker must reject unresolved exported symbol
+  assert.throws(() => {
+    compiler.linkModules({
+      instances: [{ id: "left", object: objA, pose: { position: [0, 0, 0], rotation: [0, 0, 0] } }],
+      links: [{
+        id: "bad-link",
+        type: "pin-through-hole",
+        mobility: "revolute",
+        from: { instanceId: "left", port: "nonexistent" },
+        to: { instanceId: "left", port: "coupler_mid" },
+      }],
+    });
+  }, /Unresolved exported port/);
+});
