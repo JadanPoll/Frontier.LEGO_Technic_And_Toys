@@ -8,6 +8,7 @@ import {
   FOUR_BAR_SPEC,
   WALKING_LEG_SPEC,
   DRIVETRAIN_RATIO_SPEC,
+  DELTA_ROBOT_SPEC,
 } from "../ir.js";
 
 // Minimal math shim for createEngine
@@ -93,4 +94,39 @@ test("validateMachineSpec rejects unknown constraint types and missing nodes lou
     nodes: { a: { pos: [0, 0] } },
     constraints: [{ type: "distance", a: "a", b: "ghost", length: 10 }],
   }), /unknown node/);
+});
+
+test("3D Delta Robot pure-data IR: converges in full 3D and moves end-effector in X/Y/Z", () => {
+  const roundTripped = JSON.parse(JSON.stringify(DELTA_ROBOT_SPEC));
+  validateMachineSpec(roundTripped);
+
+  const neutral = evaluateMachine(roundTripped, {
+    engine,
+    controlValues: { armA: -0.1, armB: -0.1, armC: -0.1 },
+  });
+  assert.equal(neutral.converged, true, `neutral 3D Delta failed (res=${neutral.maxResidual})`);
+  assert.ok(neutral.maxResidual < 0.15);
+
+  // Pull Arm A down and Arms B/C up -> end-effector MUST shift laterally in X and preserve all 3 rod lengths!
+  const tilted = evaluateMachine(roundTripped, {
+    engine,
+    controlValues: { armA: -0.55, armB: 0.35, armC: 0.35 },
+    prevNodes: neutral.nodes,
+  });
+  assert.equal(tilted.converged, true, `tilted 3D Delta failed (res=${tilted.maxResidual})`);
+  assert.ok(
+    Math.hypot(
+      tilted.nodes.ee[0] - neutral.nodes.ee[0],
+      tilted.nodes.ee[1] - neutral.nodes.ee[1],
+      tilted.nodes.ee[2] - neutral.nodes.ee[2],
+    ) > 10,
+    "asymmetric arm controls must move 3D end-effector significantly",
+  );
+  // Confirm exact 3D rod lengths
+  for (const elbowId of ["eA", "eB", "eC"]) {
+    const e = tilted.nodes[elbowId];
+    const ee = tilted.nodes.ee;
+    const len = Math.hypot(ee[0] - e[0], ee[1] - e[1], ee[2] - e[2]);
+    assert.ok(Math.abs(len - 132) < 0.2, `3D rod ${elbowId}->ee length drift: ${len}`);
+  }
 });

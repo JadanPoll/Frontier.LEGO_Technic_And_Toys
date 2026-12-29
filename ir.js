@@ -118,31 +118,38 @@ export function evaluateMachine(spec, {
     }
   }
 
-  // 2. Seed node positions (warm-start from prevNodes if provided!)
+  // 2. Seed 3D node positions (warm-start from prevNodes if provided!)
   const nodes = {};
   const pinned = {};
   for (const [id, def] of Object.entries(spec.nodes)) {
     const start = prevNodes?.[id] || def.pos;
-    nodes[id] = [start[0], start[1]];
-    if (def.fixed) pinned[id] = [def.pos[0], def.pos[1]];
+    nodes[id] = [start[0], start[1], start[2] ?? 0];
+    if (def.fixed) pinned[id] = [def.pos[0], def.pos[1], def.pos[2] ?? 0];
   }
 
-  // 3. Apply declarative drivers (e.g. rotating crank pins)
+  // 3. Apply declarative drivers (2D planar XY or 3D vertical radial plane via `azimuth`)
   for (const drv of spec.drivers || []) {
     if (drv.type === "orbit") {
       const center = pinned[drv.center] || nodes[drv.center];
       const angle = (controls[drv.control] || 0) + (drv.phase || 0);
       const radius = drv.radius ?? 20;
-      const pos = [
-        center[0] + Math.cos(angle) * radius,
-        center[1] + Math.sin(angle) * radius,
-      ];
+      const pos = Number.isFinite(drv.azimuth)
+        ? [
+            center[0] + Math.cos(drv.azimuth) * Math.cos(angle) * radius,
+            center[1] + Math.sin(angle) * radius,
+            center[2] + Math.sin(drv.azimuth) * Math.cos(angle) * radius,
+          ]
+        : [
+            center[0] + Math.cos(angle) * radius,
+            center[1] + Math.sin(angle) * radius,
+            center[2] ?? 0,
+          ];
       nodes[drv.node] = pos;
       pinned[drv.node] = pos;
     }
   }
 
-  // 4. Solve distance-constraint graph (4-bar, 6-bar, walking leg, scissor lift...)
+  // 4. Solve 3D distance-constraint graph (4-bar, 6-bar, walking leg, 3D delta robot...)
   const distEdges = (spec.constraints || [])
     .filter((c) => c.type === "distance")
     .map((c) => ({ a: c.a, b: c.b, length: c.length }));
@@ -169,6 +176,7 @@ export function evaluateMachine(spec, {
         solvedNodes[id] = [
           pB[0] + (pB[0] - pA[0]) * s,
           pB[1] + (pB[1] - pA[1]) * s,
+          (pB[2] ?? 0) + ((pB[2] ?? 0) - (pA[2] ?? 0)) * s,
         ];
       }
     }
@@ -322,3 +330,79 @@ export const DRIVETRAIN_RATIO_SPEC = {
     { type: "ratio", id: "open-diff", terms: { wLeft: 1, wRight: 1, wCarrier: -2 }, rhs: 0 },
   ],
 };
+
+/**
+ * Pure-data example 4: 3-Arm Parallel 3D Delta Robot (LBL 0.2 IR)
+ * Three shoulder motors spaced 120° apart swing upper arms radially in 3D,
+ * pulling a single end-effector (`ee`) via three spherical-joint lower rods!
+ */
+export const DELTA_ROBOT_SPEC = (() => {
+  const R = 64;
+  const Y = 148;
+  const a0 = 0;
+  const a1 = (2 * Math.PI) / 3;
+  const a2 = (4 * Math.PI) / 3;
+  const pt = (a) => [Number((Math.cos(a) * R).toFixed(2)), Y, Number((Math.sin(a) * R).toFixed(2))];
+  return {
+    language: IR_LANGUAGE,
+    version: IR_VERSION,
+    id: "delta-3d-ir",
+    name: "3D Delta Robot (Pure Data IR)",
+    controls: {
+      armA: {
+        label: "Arm A",
+        min: -0.75,
+        max: 0.75,
+        default: -0.15,
+        unit: "rad",
+        animate: { kind: "sin", rate: 1.5, amp: 0.55, phase: 0, bias: -0.1 },
+      },
+      armB: {
+        label: "Arm B",
+        min: -0.75,
+        max: 0.75,
+        default: -0.15,
+        unit: "rad",
+        animate: { kind: "sin", rate: 1.5, amp: 0.55, phase: 2.094, bias: -0.1 },
+      },
+      armC: {
+        label: "Arm C",
+        min: -0.75,
+        max: 0.75,
+        default: -0.15,
+        unit: "rad",
+        animate: { kind: "sin", rate: 1.5, amp: 0.55, phase: 4.188, bias: -0.1 },
+      },
+    },
+    nodes: {
+      sA: { pos: pt(a0), fixed: true },
+      sB: { pos: pt(a1), fixed: true },
+      sC: { pos: pt(a2), fixed: true },
+      eA: { pos: [R + 42, Y, 0] },
+      eB: { pos: [Math.cos(a1) * (R + 42), Y, Math.sin(a1) * (R + 42)] },
+      eC: { pos: [Math.cos(a2) * (R + 42), Y, Math.sin(a2) * (R + 42)] },
+      ee: { pos: [0, 62, 0] },
+    },
+    drivers: [
+      { type: "orbit", node: "eA", center: "sA", control: "armA", radius: 44, azimuth: a0 },
+      { type: "orbit", node: "eB", center: "sB", control: "armB", radius: 44, azimuth: a1 },
+      { type: "orbit", node: "eC", center: "sC", control: "armC", radius: 44, azimuth: a2 },
+    ],
+    constraints: [
+      { type: "distance", a: "eA", b: "ee", length: 132 },
+      { type: "distance", a: "eB", b: "ee", length: 132 },
+      { type: "distance", a: "eC", b: "ee", length: 132 },
+    ],
+    bars: [
+      { id: "ringAB", a: "sA", b: "sB", color: 0x262f3b },
+      { id: "ringBC", a: "sB", b: "sC", color: 0x262f3b },
+      { id: "ringCA", a: "sC", b: "sA", color: 0x262f3b },
+      { id: "upperA", a: "sA", b: "eA", color: 0xe86b2b },
+      { id: "upperB", a: "sB", b: "eB", color: 0xe86b2b },
+      { id: "upperC", a: "sC", b: "eC", color: 0xe86b2b },
+      { id: "rodA", a: "eA", b: "ee", color: 0x1670d2 },
+      { id: "rodB", a: "eB", b: "ee", color: 0x1670d2 },
+      { id: "rodC", a: "eC", b: "ee", color: 0x1670d2 },
+    ],
+  };
+})();

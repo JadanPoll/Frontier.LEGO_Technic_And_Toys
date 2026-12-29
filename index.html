@@ -222,6 +222,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
         <button class="preset-btn" data-preset="walking-leg">🦵 Walking Leg (PBD)</button>
         <button class="preset-btn" data-preset="ir-four-bar">λ Pure Data · 4-Bar</button>
         <button class="preset-btn" data-preset="ir-walker">λ Pure Data · Walker</button>
+        <button class="preset-btn" data-preset="ir-delta">λ Pure Data · 3D Delta</button>
         <button class="preset-btn" data-preset="planetary">◎ Planetary 4:1</button>
         <button class="preset-btn" data-preset="four-bar">⬡ 4-Bar Linkage</button>
         <button class="preset-btn" data-preset="compiled-twin-4bar">🧩 Compiled Twin 4-Bar</button>
@@ -411,7 +412,7 @@ try {
     ["build-language.js", sourceRoot + "build-language.js", ["createBuildLanguage"], () => importProjectModule("build-language.js")],
     ["compiler.js", sourceRoot + "compiler.js", ["createMechanismCompiler"], () => importProjectModule("compiler.js")],
     ["lod.js", sourceRoot + "lod.js", ["createLODPipeline"], () => importProjectModule("lod.js")],
-    ["ir.js", sourceRoot + "ir.js", ["evaluateMachine", "FOUR_BAR_SPEC", "WALKING_LEG_SPEC"], () => importProjectModule("ir.js")],
+    ["ir.js", sourceRoot + "ir.js", ["evaluateMachine", "FOUR_BAR_SPEC", "WALKING_LEG_SPEC", "DELTA_ROBOT_SPEC"], () => importProjectModule("ir.js")],
     ["history.js", sourceRoot + "history.js", ["createHistory"], () => importProjectModule("history.js")],
     ["release.js", sourceRoot + "release.js", ["APP_VERSION", "buildCommit", "initializeReleaseBadge"], () => importProjectModule("release.js")],
     ["OrbitControls.js", threeRoot + "examples/jsm/controls/OrbitControls.js", ["OrbitControls"], () => import(threeRoot + "examples/jsm/controls/OrbitControls.js")],
@@ -452,7 +453,7 @@ if (dependencies) {
   const { createBuildLanguage } = buildLanguageModule;
   const { createMechanismCompiler } = compilerModule;
   const { createLODPipeline } = lodModule;
-  const { evaluateMachine, FOUR_BAR_SPEC, WALKING_LEG_SPEC } = irModule;
+  const { evaluateMachine, FOUR_BAR_SPEC, WALKING_LEG_SPEC, DELTA_ROBOT_SPEC } = irModule;
   const { createHistory } = historyModule;
   const { APP_VERSION, buildCommit, initializeReleaseBadge } = releaseModule;
   const { OrbitControls } = orbitModule;
@@ -1383,11 +1384,11 @@ function updateMechBanner(telemetry=null,warnings=null,customReadout=null){
  banner.hidden=false;
  toggle.textContent=mechPlaying?"❚❚":"▶";
  if(spd)spd.textContent=(mechSpeedMul===.5?"½":String(mechSpeedMul))+"×";
- const isPlan=activeMech.mode==="planetary",isArm=activeMech.mode==="robot-arm";
- if(mode){mode.hidden=isPlan||isArm;mode.textContent=physicsMode?"Physics":"Ideal";mode.classList.toggle("primary",physicsMode);}
+ const isPlan=activeMech.mode==="planetary",isArm=activeMech.mode==="robot-arm",isIR=activeMech.mode==="ir-machine";
+ if(mode){mode.hidden=isPlan||isArm||isIR;mode.textContent=physicsMode?"Physics":"Ideal";mode.classList.toggle("primary",physicsMode);}
  if(holdBtn){holdBtn.hidden=!isPlan;if(isPlan)holdBtn.textContent="Hold: "+activeMech.hold[0].toUpperCase()+activeMech.hold.slice(1);}
  if(addBtn)addBtn.hidden=!isArm;
- if(slBox&&!isArm)slBox.hidden=true;
+ if(slBox&&!isArm&&!isIR)slBox.hidden=true;
  if(customReadout){
   readout.textContent=customReadout;readout.style.color="#0f766e";
  }else if(warnings?.length){
@@ -1950,31 +1951,60 @@ function loadPreset(name){
   mechPlaying=true;mechTime=0;
   camera.position.set(175,165,285);controls.target.set(0,82,0);
   msg("Walking Leg · 2-loop closed linkage driven by universal PBD distance relaxation!");
- }else if(name==="ir-four-bar"||name==="ir-walker"){
-  const spec=name==="ir-four-bar"?FOUR_BAR_SPEC:WALKING_LEG_SPEC;
+ }else if(name==="ir-four-bar"||name==="ir-walker"||name==="ir-delta"){
+  const spec=name==="ir-four-bar"?FOUR_BAR_SPEC:name==="ir-walker"?WALKING_LEG_SPEC:DELTA_ROBOT_SPEC;
   assemblyName=spec.name;
   mechRigGroup=new THREE.Group();
   scene.add(mechRigGroup);
   const pinMat=new THREE.MeshStandardMaterial({color:0x222933,roughness:.45});
   const barMeshes=(spec.bars||[]).map(b=>{
-   const m=new THREE.Mesh(new THREE.BoxGeometry(1,12,12),new THREE.MeshStandardMaterial({color:b.color||0x1670d2,roughness:.42}));
+   const m=new THREE.Mesh(new THREE.BoxGeometry(1,11,11),new THREE.MeshStandardMaterial({color:b.color||0x1670d2,roughness:.42}));
    m.castShadow=true;mechRigGroup.add(m);
    return {def:b,mesh:m};
   });
   const nodeMeshes={};
   for(const [id,n] of Object.entries(spec.nodes)){
-   const isDerived=!!n.derive;
+   const isSpecial=!!n.derive||id==="ee";
    const m=new THREE.Mesh(
-    isDerived?new THREE.SphereGeometry(10,14,10):new THREE.CylinderGeometry(7,7,18,14),
-    isDerived?new THREE.MeshStandardMaterial({color:0xf2b71d,roughness:.38}):pinMat,
+    isSpecial?new THREE.SphereGeometry(11,16,12):new THREE.SphereGeometry(7.5,12,10),
+    isSpecial?new THREE.MeshStandardMaterial({color:0xf2b71d,roughness:.35,metalness:.15}):pinMat,
    );
-   if(!isDerived)m.rotation.x=Math.PI/2;
    m.castShadow=true;mechRigGroup.add(m);
    nodeMeshes[id]=m;
   }
-  activeMech={mode:"ir-machine",spec,barMeshes,nodeMeshes,prevNodes:null,controlOverrides:{},label:spec.name};
+  const controlOverrides={};
+  activeMech={mode:"ir-machine",spec,barMeshes,nodeMeshes,prevNodes:null,controlOverrides,label:spec.name};
+  // Auto-generate live interactive sliders for every control declared in spec.controls!
+  const slidersWrap=document.querySelector("#armSliders");
+  if(slidersWrap){
+   slidersWrap.innerHTML="";
+   const entries=Object.entries(spec.controls||{});
+   slidersWrap.hidden=entries.length===0;
+   for(const [cid,ctrl] of entries){
+    const lbl=document.createElement("label");
+    lbl.style.cssText="display:flex;align-items:center;gap:4px;font-size:11px;color:#2c3a4b";
+    lbl.textContent=(ctrl.label||cid)+" ";
+    const inp=document.createElement("input");
+    inp.type="range";inp.min=String(ctrl.min);inp.max=String(ctrl.max);inp.step="0.02";inp.value=String(ctrl.default);
+    inp.style.width="78px";
+    inp.oninput=()=>{controlOverrides[cid]=Number(inp.value);};
+    lbl.append(inp);
+    slidersWrap.append(lbl);
+   }
+   if(entries.length>0){
+    const autoBtn=document.createElement("button");
+    autoBtn.textContent="Auto";
+    autoBtn.title="Return all sliders to automatic animation";
+    autoBtn.onclick=()=>{for(const k of Object.keys(controlOverrides))delete controlOverrides[k];};
+    slidersWrap.append(autoBtn);
+   }
+  }
   mechPlaying=true;mechTime=0;
-  camera.position.set(170,155,270);controls.target.set(10,80,0);
+  if(name==="ir-delta"){
+   camera.position.set(205,195,225);controls.target.set(0,104,0);
+  }else{
+   camera.position.set(170,155,270);controls.target.set(10,80,0);
+  }
   msg(`λ Pure Data IR · ${spec.name} (${Object.keys(spec.nodes).length} nodes, ${(spec.constraints||[]).length} constraints)`);
  }else{
   assemblyName="Untitled build";
@@ -2003,17 +2033,23 @@ function updateActiveMech(delta){
   activeMech.prevNodes=res.nodes;
   for(const [id,p] of Object.entries(res.nodes)){
    const m=activeMech.nodeMeshes[id];
-   if(m)m.position.set(p[0],p[1],0);
+   if(m)m.position.set(p[0],p[1],p[2]??0);
   }
+  const xAxis=new THREE.Vector3(1,0,0);
   for(const {def,mesh} of activeMech.barMeshes){
    const pA=res.nodes[def.a],pB=res.nodes[def.b];
    if(!pA||!pB)continue;
-   const dx=pB[0]-pA[0],dy=pB[1]-pA[1],len=Math.hypot(dx,dy);
-   mesh.position.set((pA[0]+pB[0])/2,(pA[1]+pB[1])/2,0);
-   mesh.rotation.z=Math.atan2(dy,dx);
+   const vA=new THREE.Vector3(pA[0],pA[1],pA[2]??0);
+   const vB=new THREE.Vector3(pB[0],pB[1],pB[2]??0);
+   const dir=vB.clone().sub(vA);
+   const len=dir.length();
+   mesh.position.copy(vA).add(vB).multiplyScalar(0.5);
+   if(len>1e-5)mesh.quaternion.setFromUnitVectors(xAxis,dir.normalize());
    mesh.scale.x=Math.max(1,len);
   }
-  updateMechBanner(null,null,`λ IR · ${activeMech.spec.id} · residual ${res.maxResidual.toFixed(3)}u`);
+  const ee=res.nodes.ee;
+  const eeTag=ee?` · ee(${Math.round(ee[0])},${Math.round(ee[1])},${Math.round(ee[2])})`:"";
+  updateMechBanner(null,null,`λ IR · ${activeMech.spec.id} · res ${res.maxResidual.toFixed(3)}u${eeTag}`);
   return;
  }
  if(activeMech.mode==="walking-leg"){

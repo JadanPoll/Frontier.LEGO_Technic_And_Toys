@@ -852,10 +852,10 @@ export function createEngine({ THREE, partMap = new Map(), pitch = 22 }) {
   } = {}) {
     const pos = {};
     for (const [id, p] of Object.entries(nodes)) {
-      pos[id] = [p[0], p[1]];
+      pos[id] = [p[0], p[1], p[2] ?? 0];
     }
     for (const [id, p] of Object.entries(pinned)) {
-      pos[id] = [p[0], p[1]];
+      pos[id] = [p[0], p[1], p[2] ?? 0];
     }
 
     const projectEdge = (edge) => {
@@ -868,21 +868,26 @@ export function createEngine({ THREE, partMap = new Map(), pitch = 22 }) {
 
       const dx = pB[0] - pA[0];
       const dy = pB[1] - pA[1];
-      const dist = Math.hypot(dx, dy);
+      const dz = pB[2] - pA[2];
+      const dist = Math.hypot(dx, dy, dz);
       if (dist < 1e-8) return;
       const diff = ((dist - edge.length) / dist) * relax;
 
       if (fixA) {
         pB[0] -= dx * diff;
         pB[1] -= dy * diff;
+        pB[2] -= dz * diff;
       } else if (fixB) {
         pA[0] += dx * diff;
         pA[1] += dy * diff;
+        pA[2] += dz * diff;
       } else {
         pA[0] += dx * diff * 0.5;
         pA[1] += dy * diff * 0.5;
+        pA[2] += dz * diff * 0.5;
         pB[0] -= dx * diff * 0.5;
         pB[1] -= dy * diff * 0.5;
+        pB[2] -= dz * diff * 0.5;
       }
     };
 
@@ -899,7 +904,7 @@ export function createEngine({ THREE, partMap = new Map(), pitch = 22 }) {
       const pA = pos[edge.a];
       const pB = pos[edge.b];
       if (!pA || !pB) continue;
-      const err = Math.abs(Math.hypot(pB[0] - pA[0], pB[1] - pA[1]) - edge.length);
+      const err = Math.abs(Math.hypot(pB[0] - pA[0], pB[1] - pA[1], pB[2] - pA[2]) - edge.length);
       if (err > maxResidual) maxResidual = err;
       if (err > tol) unmetEdges.push({ a: edge.a, b: edge.b, residual: Number(err.toFixed(4)) });
     }
