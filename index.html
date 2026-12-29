@@ -1738,18 +1738,24 @@ function loadPreset(name){
     wheel_hub:{partId:"wheel",port:"hub"}
    }
   };
-  const cacheBefore=compiler.getStats().cacheHits;
   const dag=compiler.createBuildGraph();
   dag.rule("corner.o",[],()=>compiler.compileModule(cornerUnit));
   const cornerObj=dag.build("corner.o");
+  const cacheBefore=compiler.getStats().cacheHits;
   // Central rigid spine of 3× 5x7 frames
   const spinePositions=[-154,0,154];
   spinePositions.forEach((z,i)=>makeInstance(partMap.get("frame5x7.proc"),0,z,0,{id:"spine-"+i,step:0,y:34}));
-  // Instantiate 8 independent suspension corners (4 left + 4 mirrored right) straight from DP cache!
+  // Instantiate 4 differentials + 2 front steered tie-rods + 8 independent suspension corners (1 compiled corner × 8 DP hits!)
   const zStations=[-165,-55,55,165];
-  const corners=[];
+  const corners=[],diffs=[],tieRods=[];
   for(let zi=0;zi<zStations.length;zi++){
    const z=zStations[zi];
+   const diff=makeInstance(partMap.get("diff.proc"),0,z,0,{id:"diff-"+zi,step:0,y:44});
+   diffs.push({zi,z,obj:diff});
+   if(zi<2){
+    const rod=makeInstance(partMap.get("tierod.proc"),0,z-28,0,{id:"tierod-"+zi,step:2,y:44});
+    tieRods.push({zi,z,obj:rod});
+   }
    for(const side of [-1,1]){
     // Hit DP cache on every subsequent corner instance!
     const cached=compiler.compileModule(cornerUnit);
@@ -1757,13 +1763,23 @@ function loadPreset(name){
     const upper=makeInstance(partMap.get("32316.dat"),side*86,z,0,{id:idPrefix+"/upper-arm",step:1,y:58});
     const lower=makeInstance(partMap.get("32316.dat"),side*86,z,0,{id:idPrefix+"/lower-arm",step:1,y:26});
     const knuckle=makeInstance(partMap.get("balljoint.proc"),side*128,z,0,{id:idPrefix+"/knuckle",step:2,y:44});
-    const shock=makeInstance(partMap.get("shock6l.proc"),side*92,z,0,{id:idPrefix+"/shock",step:2,y:76,rotation:[0,0,side*0.48]});
+    const ujoint=makeInstance(partMap.get("ujoint.proc"),side*56,z,0,{id:idPrefix+"/ujoint",step:2,y:44});
+    const shock=makeInstance(partMap.get("shock6l.proc"),side*92,z+24,0,{id:idPrefix+"/shock",step:2,y:76,rotation:[0,0,side*0.48]});
     const wheel=makeInstance(partMap.get("wheel_offroad.proc"),side*158,z,0,{id:idPrefix+"/wheel",step:3,y:44});
-    corners.push({side,z,upper,lower,knuckle,shock,wheel,cachedSig:cached.signature});
+    corners.push({zi,side,z,upper,lower,knuckle,ujoint,shock,wheel,steered:zi<2,steerGain:zi===0?1:0.5,cachedSig:cached.signature});
    }
   }
   const cacheHits=compiler.getStats().cacheHits-cacheBefore;
   const cegar=lodPipeline.lazyUnpackCheck(cornerObj,{inflation:6,realRadius:9,tolerance:0});
+  const drivetrain=engine.solveLinearConstraints({
+   constraints:[
+    {id:"diff-0",terms:{wL0:1,wR0:1,wC:-2},rhs:0},
+    {id:"diff-1",terms:{wL1:1,wR1:1,wC:-2},rhs:0},
+    {id:"diff-2",terms:{wL2:1,wR2:1,wC:-2},rhs:0},
+    {id:"diff-3",terms:{wL3:1,wR3:1,wC:-2},rhs:0},
+   ],
+   pinned:{wC:2.2,wL0:2.0,wL1:2.1,wL2:2.2,wL3:2.2},
+  });
   window.__LEGO_LAST_BUILD_REPORT__={
    name:assemblyName,
    buildStats:dag.getBuildStats(),
@@ -1771,6 +1787,8 @@ function loadPreset(name){
    dpCacheHits:cacheHits,
    cornerSignature:cornerObj.signature,
    rawParts:instances.length,
+   drivetrainConverged:drivetrain.converged,
+   drivetrainMaxResidual:drivetrain.maxResidual,
    cegar:{
     guaranteedSafe:cegar.guaranteedSafe,
     speculativeDirtyCount:cegar.speculativeDirtyCount,
@@ -1778,10 +1796,10 @@ function loadPreset(name){
     confirmedCollisions:cegar.confirmedCollisions.length,
    },
   };
-  activeMech={mode:"chassis-8x8",omega:2.2,corners,label:"8×8 Suspension"};
+  activeMech={mode:"chassis-8x8",omega:2.2,corners,diffs,tieRods,label:"8×8 Drivetrain"};
   mechPlaying=true;mechTime=0;
-  camera.position.set(275,185,330);controls.target.set(0,38,0);
-  msg(`8×8 Chassis · ${instances.length} parts · 1 corner compiled, ${cacheHits}/8 DP cache hits!`);
+  camera.position.set(295,200,350);controls.target.set(0,38,0);
+  msg(`8×8 Drivetrain · ${instances.length} parts · 4 diffs, 8 U-joints, Ackermann steer · ${cacheHits}/8 DP hits!`);
  }else{
   assemblyName="Untitled build";
   makeInstance(partMap.get("32316.dat"),0,0,0,{step:0});
@@ -1800,21 +1818,47 @@ function updateActiveMech(delta){
  const step=delta*mechSpeedMul;
  mechTime+=step;
  if(activeMech.mode==="chassis-8x8"){
+  const steerBase=Math.sin(mechTime*0.85)*0.30;
+  const ackFront=engine.solveSteeringAckermann({steerAngle:steerBase,wheelbase:330,trackWidth:316});
+  const ackMid=engine.solveSteeringAckermann({steerAngle:steerBase*0.5,wheelbase:220,trackWidth:316});
+  // Solve differential speed split live via universal linear ratio solver!
+  const turnBias=Math.sin(mechTime*0.85)*0.45;
+  const diffSol=engine.solveLinearConstraints({
+   constraints:[{id:"diff",terms:{wL:1,wR:1,wC:-2},rhs:0}],
+   pinned:{wC:activeMech.omega,wL:activeMech.omega-turnBias},
+  });
+  const wL=diffSol.values.wL,wR=diffSol.values.wR;
+  for(const d of activeMech.diffs||[])d.obj.rotation.x=mechTime*activeMech.omega;
+  for(const r of activeMech.tieRods||[]){
+   const gain=r.zi===0?1:0.5;
+   r.obj.position.x=Math.sin(steerBase*gain)*20;
+  }
   for(const c of activeMech.corners){
    const bump=Math.sin(mechTime*2.6-c.z*0.015+(c.side<0?0.6:0))*12;
    const k=engine.solveWishboneCorner({side:c.side,z:c.z,bump,shockOffsetZ:24});
    c.wheel.position.set(k.wheel[0],k.wheel[1],k.wheel[2]);
-   c.wheel.rotation.x=mechTime*activeMech.omega;
+   const wheelSpin=c.side<0?wL:wR;
+   c.wheel.rotation.x=mechTime*wheelSpin;
+   if(c.steered){
+    const ack=c.zi===0?ackFront:ackMid;
+    c.wheel.rotation.y=c.side<0?ack.leftAngle:ack.rightAngle;
+    c.knuckle.rotation.y=c.wheel.rotation.y;
+   }
    c.knuckle.position.set(k.knuckle[0],k.knuckle[1],k.knuckle[2]);
    c.upper.position.set(k.upperMid[0],k.upperMid[1],k.upperMid[2]);
    c.upper.rotation.z=k.armRotZ;
    c.lower.position.set(k.lowerMid[0],k.lowerMid[1],k.lowerMid[2]);
    c.lower.rotation.z=k.armRotZ;
+   if(c.ujoint){
+    c.ujoint.position.set(c.side*64,44+bump*0.32,c.z);
+    c.ujoint.rotation.x=mechTime*wheelSpin;
+    c.ujoint.rotation.z=k.armRotZ*0.65;
+   }
    c.shock.position.set(k.shockMid[0],k.shockMid[1],k.shockMid[2]);
    c.shock.rotation.z=k.shockRotZ;
    c.shock.scale.y=k.shockScaleY;
   }
-  updateMechBanner(null,null,"8×8 Live · 1 compiled corner × 8 (8/8 DP hits)");
+  updateMechBanner(null,null,`8×8 Live · 4 diffs · Ackermann ${Math.round(steerBase*57.3)}° · ωL=${wL.toFixed(1)} ωR=${wR.toFixed(1)}`);
   return;
  }
  if(activeMech.mode==="planetary"){
