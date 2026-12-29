@@ -220,6 +220,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
         <button class="preset-btn" data-preset="chassis-8x8">🛻 8×8 Suspension Chassis</button>
         <button class="preset-btn" data-preset="excavator">🏗️ Hydraulic Excavator</button>
         <button class="preset-btn" data-preset="walking-leg">🦵 Walking Leg (PBD)</button>
+        <button class="preset-btn" data-preset="ir-four-bar">λ Pure Data · 4-Bar</button>
+        <button class="preset-btn" data-preset="ir-walker">λ Pure Data · Walker</button>
         <button class="preset-btn" data-preset="planetary">◎ Planetary 4:1</button>
         <button class="preset-btn" data-preset="four-bar">⬡ 4-Bar Linkage</button>
         <button class="preset-btn" data-preset="compiled-twin-4bar">🧩 Compiled Twin 4-Bar</button>
@@ -371,7 +373,7 @@ try {
   const fallbackRoot = revision
     ? "https://raw.githack.com/JadanPoll/Frontier.LEGO_Technic_And_Toys/" + revision + "/"
     : "./";
-  const moduleNames = ["three", "connectors.js", "engine.js", "build-language.js", "compiler.js", "lod.js", "history.js", "release.js", "OrbitControls.js", "LDrawLoader.js"];
+  const moduleNames = ["three", "connectors.js", "engine.js", "build-language.js", "compiler.js", "lod.js", "ir.js", "history.js", "release.js", "OrbitControls.js", "LDrawLoader.js"];
   window.__LEGO_IMPORT_RESULTS__ = moduleNames.map((module) => ({ module, state: "loading", source: null, url: null, error: null }));
   const recordImport = (module, state, source, url, error = null) => {
     const index = window.__LEGO_IMPORT_RESULTS__.findIndex((row) => row.module === module);
@@ -409,6 +411,7 @@ try {
     ["build-language.js", sourceRoot + "build-language.js", ["createBuildLanguage"], () => importProjectModule("build-language.js")],
     ["compiler.js", sourceRoot + "compiler.js", ["createMechanismCompiler"], () => importProjectModule("compiler.js")],
     ["lod.js", sourceRoot + "lod.js", ["createLODPipeline"], () => importProjectModule("lod.js")],
+    ["ir.js", sourceRoot + "ir.js", ["evaluateMachine", "FOUR_BAR_SPEC", "WALKING_LEG_SPEC"], () => importProjectModule("ir.js")],
     ["history.js", sourceRoot + "history.js", ["createHistory"], () => importProjectModule("history.js")],
     ["release.js", sourceRoot + "release.js", ["APP_VERSION", "buildCommit", "initializeReleaseBadge"], () => importProjectModule("release.js")],
     ["OrbitControls.js", threeRoot + "examples/jsm/controls/OrbitControls.js", ["OrbitControls"], () => import(threeRoot + "examples/jsm/controls/OrbitControls.js")],
@@ -443,12 +446,13 @@ try {
 }
 if (dependencies) {
  try {
-  const [THREE, connectorModule, engineModule, buildLanguageModule, compilerModule, lodModule, historyModule, releaseModule, orbitModule, ldrawModule] = dependencies;
+  const [THREE, connectorModule, engineModule, buildLanguageModule, compilerModule, lodModule, irModule, historyModule, releaseModule, orbitModule, ldrawModule] = dependencies;
   const { BEAM_THICKNESS, createConnectorSystem } = connectorModule;
   const { createEngine } = engineModule;
   const { createBuildLanguage } = buildLanguageModule;
   const { createMechanismCompiler } = compilerModule;
   const { createLODPipeline } = lodModule;
+  const { evaluateMachine, FOUR_BAR_SPEC, WALKING_LEG_SPEC } = irModule;
   const { createHistory } = historyModule;
   const { APP_VERSION, buildCommit, initializeReleaseBadge } = releaseModule;
   const { OrbitControls } = orbitModule;
@@ -1946,6 +1950,32 @@ function loadPreset(name){
   mechPlaying=true;mechTime=0;
   camera.position.set(175,165,285);controls.target.set(0,82,0);
   msg("Walking Leg · 2-loop closed linkage driven by universal PBD distance relaxation!");
+ }else if(name==="ir-four-bar"||name==="ir-walker"){
+  const spec=name==="ir-four-bar"?FOUR_BAR_SPEC:WALKING_LEG_SPEC;
+  assemblyName=spec.name;
+  mechRigGroup=new THREE.Group();
+  scene.add(mechRigGroup);
+  const pinMat=new THREE.MeshStandardMaterial({color:0x222933,roughness:.45});
+  const barMeshes=(spec.bars||[]).map(b=>{
+   const m=new THREE.Mesh(new THREE.BoxGeometry(1,12,12),new THREE.MeshStandardMaterial({color:b.color||0x1670d2,roughness:.42}));
+   m.castShadow=true;mechRigGroup.add(m);
+   return {def:b,mesh:m};
+  });
+  const nodeMeshes={};
+  for(const [id,n] of Object.entries(spec.nodes)){
+   const isDerived=!!n.derive;
+   const m=new THREE.Mesh(
+    isDerived?new THREE.SphereGeometry(10,14,10):new THREE.CylinderGeometry(7,7,18,14),
+    isDerived?new THREE.MeshStandardMaterial({color:0xf2b71d,roughness:.38}):pinMat,
+   );
+   if(!isDerived)m.rotation.x=Math.PI/2;
+   m.castShadow=true;mechRigGroup.add(m);
+   nodeMeshes[id]=m;
+  }
+  activeMech={mode:"ir-machine",spec,barMeshes,nodeMeshes,prevNodes:null,controlOverrides:{},label:spec.name};
+  mechPlaying=true;mechTime=0;
+  camera.position.set(170,155,270);controls.target.set(10,80,0);
+  msg(`λ Pure Data IR · ${spec.name} (${Object.keys(spec.nodes).length} nodes, ${(spec.constraints||[]).length} constraints)`);
  }else{
   assemblyName="Untitled build";
   makeInstance(partMap.get("32316.dat"),0,0,0,{step:0});
@@ -1963,6 +1993,29 @@ function updateActiveMech(delta){
  if(!activeMech||!mechPlaying||explodeAmount>0.01)return;
  const step=delta*mechSpeedMul;
  mechTime+=step;
+ if(activeMech.mode==="ir-machine"){
+  const res=evaluateMachine(activeMech.spec,{
+   engine,
+   t:mechTime,
+   controlValues:activeMech.controlOverrides,
+   prevNodes:activeMech.prevNodes,
+  });
+  activeMech.prevNodes=res.nodes;
+  for(const [id,p] of Object.entries(res.nodes)){
+   const m=activeMech.nodeMeshes[id];
+   if(m)m.position.set(p[0],p[1],0);
+  }
+  for(const {def,mesh} of activeMech.barMeshes){
+   const pA=res.nodes[def.a],pB=res.nodes[def.b];
+   if(!pA||!pB)continue;
+   const dx=pB[0]-pA[0],dy=pB[1]-pA[1],len=Math.hypot(dx,dy);
+   mesh.position.set((pA[0]+pB[0])/2,(pA[1]+pB[1])/2,0);
+   mesh.rotation.z=Math.atan2(dy,dx);
+   mesh.scale.x=Math.max(1,len);
+  }
+  updateMechBanner(null,null,`λ IR · ${activeMech.spec.id} · residual ${res.maxResidual.toFixed(3)}u`);
+  return;
+ }
  if(activeMech.mode==="walking-leg"){
   const placeBar=(mesh,pA,pB,z)=>{
    const dx=pB[0]-pA[0],dy=pB[1]-pA[1],len=Math.hypot(dx,dy);

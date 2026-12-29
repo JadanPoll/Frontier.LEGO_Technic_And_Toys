@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { createEngine } from "../engine.js";
+import {
+  validateMachineSpec,
+  evaluateMachine,
+  FOUR_BAR_SPEC,
+  WALKING_LEG_SPEC,
+  DRIVETRAIN_RATIO_SPEC,
+} from "../ir.js";
+
+// Minimal math shim for createEngine
+const THREE = {
+  Vector3: class Vector3 {
+    constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+    clone() { return new Vector3(this.x, this.y, this.z); }
+    set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+    normalize() {
+      const l = Math.hypot(this.x, this.y, this.z) || 1;
+      this.x /= l; this.y /= l; this.z /= l;
+      return this;
+    }
+  },
+  Quaternion: class Quaternion {
+    constructor(x = 0, y = 0, z = 0, w = 1) { this.x = x; this.y = y; this.z = z; this.w = w; }
+    clone() { return new Quaternion(this.x, this.y, this.z, this.w); }
+  },
+};
+
+const engine = createEngine({ THREE, partMap: new Map(), pitch: 22 });
+
+test("homoiconic guarantee: all machine specs are 100% JSON-serializable pure data", () => {
+  for (const spec of [FOUR_BAR_SPEC, WALKING_LEG_SPEC, DRIVETRAIN_RATIO_SPEC]) {
+    const roundTripped = JSON.parse(JSON.stringify(spec));
+    validateMachineSpec(roundTripped);
+    assert.equal(roundTripped.id, spec.id);
+  }
+});
+
+test("unified evaluateMachine solves 4-bar linkage from pure data", () => {
+  const res = evaluateMachine(FOUR_BAR_SPEC, {
+    engine,
+    controlValues: { crankAngle: 0.9 },
+  });
+  assert.equal(res.converged, true);
+  assert.ok(res.maxResidual < 0.15, `residual too high: ${res.maxResidual}`);
+  const couplerLen = Math.hypot(res.nodes.c[0] - res.nodes.b[0], res.nodes.c[1] - res.nodes.b[1]);
+  assert.ok(Math.abs(couplerLen - 88) < 0.2, "coupler length must be preserved");
+});
+
+test("unified evaluateMachine solves 2-loop Walking Leg across full 360° from pure data", () => {
+  let prev = null;
+  let minY = Infinity, maxY = -Infinity;
+  for (let i = 0; i < 36; i++) {
+    const angle = (i * Math.PI * 2) / 36;
+    const res = evaluateMachine(WALKING_LEG_SPEC, {
+      engine,
+      controlValues: { crankAngle: angle },
+      prevNodes: prev,
+    });
+    assert.equal(res.converged, true, `angle ${angle.toFixed(2)} failed to converge`);
+    prev = res.nodes;
+    minY = Math.min(minY, res.nodes.foot[1]);
+    maxY = Math.max(maxY, res.nodes.foot[1]);
+  }
+  assert.ok(maxY - minY > 15, "derived foot node must trace real vertical lift");
+});
+
+test("unified evaluateMachine solves coupled Willis planetary + open differential ratio graph", () => {
+  const res = evaluateMachine(DRIVETRAIN_RATIO_SPEC, {
+    engine,
+    controlValues: { wSun: 4, wLeft: 0.5 },
+  });
+  assert.equal(res.converged, true);
+  assert.ok(Math.abs(res.ratios.values.wCarrier - 1) < 1e-3, "4:1 planetary carrier must equal 1");
+  assert.ok(Math.abs(res.ratios.values.wRight - 1.5) < 1e-3, "open diff must satisfy wL + wR = 2*wC");
+});
+
+test("validateMachineSpec rejects unknown constraint types and missing nodes loudly", () => {
+  assert.throws(() => validateMachineSpec({
+    language: "frontier.lego.machine",
+    version: "0.2",
+    id: "bad-constraint",
+    nodes: { a: { pos: [0, 0] } },
+    constraints: [{ type: "magic-teleport", a: "a", b: "a" }],
+  }), /Unsupported constraint type/);
+
+  assert.throws(() => validateMachineSpec({
+    language: "frontier.lego.machine",
+    version: "0.2",
+    id: "missing-node",
+    nodes: { a: { pos: [0, 0] } },
+    constraints: [{ type: "distance", a: "a", b: "ghost", length: 10 }],
+  }), /unknown node/);
+});

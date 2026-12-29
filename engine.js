@@ -734,7 +734,7 @@ export function createEngine({ THREE, partMap = new Map(), pitch = 22 }) {
     variables = {},
     constraints = [],
     pinned = {},
-    iterations = 48,
+    iterations = 96,
     tol = 1e-4,
   } = {}) {
     const x = { ...variables };
