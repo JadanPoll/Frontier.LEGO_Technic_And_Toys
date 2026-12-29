@@ -716,6 +716,92 @@ export function createEngine({ THREE, partMap = new Map(), pitch = 22 }) {
     };
   }
 
+  /**
+   * Anti-whackamole universal relaxation solver for ANY linear kinematic ratio graph:
+   *   Each constraint is `{ id, terms: { varName: coeff, ... }, rhs: 0 }`,
+   *   representing `sum(coeff_i * x_i) = rhs`.
+   *
+   *   Unifies in ONE equation:
+   *     - Gear mesh:           rA * wA + rB * wB = 0
+   *     - Willis planetary:    zS * wS + zR * wR - (zS + zR) * wC = 0
+   *     - Open differential:   1 * wL + 1 * wR - 2 * wCarrier = 0
+   *     - Rack & pinion:       1 * vRack - r * wPinion = 0
+   *     - Multi-axle transfer: any chain/branch of the above!
+   *
+   *   Reports per-constraint residuals so over-constrained conflicts fail loudly.
+   */
+  function solveLinearConstraints({
+    variables = {},
+    constraints = [],
+    pinned = {},
+    iterations = 48,
+    tol = 1e-4,
+  } = {}) {
+    const x = { ...variables };
+    for (const [k, v] of Object.entries(pinned)) x[k] = v;
+    for (const c of constraints) {
+      for (const k of Object.keys(c.terms)) {
+        if (!(k in x)) x[k] = 0;
+      }
+    }
+
+    for (let it = 0; it < iterations; it++) {
+      for (const c of constraints) {
+        let sum = 0;
+        let weightSum = 0;
+        for (const [k, coeff] of Object.entries(c.terms)) {
+          sum += coeff * x[k];
+          if (!(k in pinned)) weightSum += coeff * coeff;
+        }
+        const residual = (c.rhs ?? 0) - sum;
+        if (weightSum < 1e-12 || Math.abs(residual) < 1e-12) continue;
+        const lambda = residual / weightSum;
+        for (const [k, coeff] of Object.entries(c.terms)) {
+          if (!(k in pinned)) x[k] += lambda * coeff;
+        }
+      }
+    }
+
+    let maxResidual = 0;
+    const residuals = [];
+    const unmetConstraints = [];
+    for (const c of constraints) {
+      let sum = 0;
+      for (const [k, coeff] of Object.entries(c.terms)) sum += coeff * x[k];
+      const err = Math.abs((c.rhs ?? 0) - sum);
+      if (err > maxResidual) maxResidual = err;
+      residuals.push({ id: c.id, residual: Number(err.toExponential(3)) });
+      if (err > tol) unmetConstraints.push({ id: c.id, residual: Number(err.toFixed(6)) });
+    }
+
+    return {
+      values: x,
+      maxResidual: Number(maxResidual.toExponential(3)),
+      converged: unmetConstraints.length === 0,
+      unmetConstraints,
+      residuals,
+    };
+  }
+
+  /**
+   * Solve Ackermann steering angles so left and right wheels share a single
+   * instantaneous center of rotation (ICR) with zero tire scrubbing.
+   */
+  function solveSteeringAckermann({ steerAngle = 0, wheelbase = 220, trackWidth = 316 } = {}) {
+    if (Math.abs(steerAngle) < 1e-5) {
+      return { leftAngle: 0, rightAngle: 0, turnRadius: Infinity };
+    }
+    const turnRadius = wheelbase / Math.tan(steerAngle);
+    const halfTrack = trackWidth / 2;
+    const leftAngle = Math.atan(wheelbase / (turnRadius - halfTrack));
+    const rightAngle = Math.atan(wheelbase / (turnRadius + halfTrack));
+    return {
+      leftAngle: Number(leftAngle.toFixed(5)),
+      rightAngle: Number(rightAngle.toFixed(5)),
+      turnRadius: Number(Math.abs(turnRadius).toFixed(2)),
+    };
+  }
+
   return Object.freeze({
     createBody,
     setFixed,
@@ -731,6 +817,8 @@ export function createEngine({ THREE, partMap = new Map(), pitch = 22 }) {
     solveChain,
     solveFourBar,
     solveWishboneCorner,
+    solveLinearConstraints,
+    solveSteeringAckermann,
     gearPitchRadius,
   });
 }

@@ -7,6 +7,9 @@ const CONNECTION_TYPES = new Set([
   "gear-mesh",
   "ball-socket",
   "shock-mount",
+  "diff-output",
+  "ujoint-drive",
+  "tie-rod-link",
 ]);
 
 const MOBILITY_BY_TYPE = {
@@ -16,6 +19,9 @@ const MOBILITY_BY_TYPE = {
   "gear-mesh": new Set(["rolling"]),
   "ball-socket": new Set(["spherical"]),
   "shock-mount": new Set(["revolute", "compliant-prismatic"]),
+  "diff-output": new Set(["rolling", "revolute"]),
+  "ujoint-drive": new Set(["universal"]),
+  "tie-rod-link": new Set(["spherical", "revolute"]),
 };
 
 export function createConnectorSystem({ THREE, pitch, partMap, instances, connections }) {
@@ -79,6 +85,24 @@ export function createConnectorSystem({ THREE, pitch, partMap, instances, connec
     } else if (definition.kind === "wheel") {
       ports.push(
         { name: "hub", kind: "axle-bore", localPos: [0, 0, 0], localAxis: [1, 0, 0] },
+      );
+    } else if (definition.kind === "diff") {
+      ports.push(
+        { name: "ring", kind: "gear-teeth", localPos: [0, 0, 0], localAxis: [0, 0, 1], teeth: definition.teeth || 28 },
+        { name: "out:left", kind: "diff-axle", localPos: [-22, 0, 0], localAxis: [-1, 0, 0] },
+        { name: "out:right", kind: "diff-axle", localPos: [22, 0, 0], localAxis: [1, 0, 0] },
+      );
+    } else if (definition.kind === "ujoint") {
+      ports.push(
+        { name: "in", kind: "axle-bore", localPos: [-12, 0, 0], localAxis: [-1, 0, 0] },
+        { name: "out", kind: "axle-bore", localPos: [12, 0, 0], localAxis: [1, 0, 0] },
+        { name: "cardan", kind: "universal-joint", localPos: [0, 0, 0], localAxis: [0, 1, 0] },
+      );
+    } else if (definition.kind === "tierod") {
+      const halfLen = ((definition.length || 4 * pitch) / 2);
+      ports.push(
+        { name: "left", kind: "ball-socket", localPos: [-halfLen, 0, 0], localAxis: [0, 1, 0] },
+        { name: "right", kind: "ball-socket", localPos: [halfLen, 0, 0], localAxis: [0, 1, 0] },
       );
     } else if (definition.kind === "angle") {
       // 2x4 90-degree bent liftarm: 4 holes along X, 1 offset along Z
@@ -200,6 +224,19 @@ export function createConnectorSystem({ THREE, pitch, partMap, instances, connec
     if (connectionType === "shock-mount") {
       return (portA.kind === "shock-end" && portB.kind === "hole") ||
         (portA.kind === "hole" && portB.kind === "shock-end");
+    }
+    if (connectionType === "diff-output") {
+      return (portA.kind === "diff-axle" && (portB.kind === "axle-shaft" || portB.kind === "axle-bore")) ||
+        ((portA.kind === "axle-shaft" || portA.kind === "axle-bore") && portB.kind === "diff-axle");
+    }
+    if (connectionType === "ujoint-drive") {
+      return (portA.kind === "axle-shaft" && portB.kind === "axle-bore") ||
+        (portA.kind === "axle-bore" && portB.kind === "axle-shaft") ||
+        (portA.kind === "universal-joint" && portB.kind === "universal-joint");
+    }
+    if (connectionType === "tie-rod-link") {
+      return (portA.kind === "ball-socket" && (portB.kind === "ball-head" || portB.kind === "hole")) ||
+        ((portA.kind === "ball-head" || portA.kind === "hole") && portB.kind === "ball-socket");
     }
     return false;
   }

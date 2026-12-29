@@ -481,7 +481,10 @@ const parts=[
  {id:"frame5x7.proc",name:"Technic frame · 5 × 7",desc:"Rigid chassis spine frame",width:5,length:7,color:0x1f2630,kind:"frame",group:"Structure"},
  {id:"balljoint.proc",name:"Ball / CV joint",desc:"3-DOF spherical steering/suspension joint",color:0x8a97a6,kind:"balljoint",group:"Connectors"},
  {id:"shock6l.proc",name:"Coilover shock · 6L",desc:"Spring-damper suspension strut",length:96,color:0xf2c12e,kind:"shock",group:"Motion"},
- {id:"wheel_offroad.proc",name:"Off-road wheel & tire",desc:"Heavy treaded chassis tire",radius:44,width:38,color:0x22262b,kind:"wheel",group:"Motion"}
+ {id:"wheel_offroad.proc",name:"Off-road wheel & tire",desc:"Heavy treaded chassis tire",radius:44,width:38,color:0x22262b,kind:"wheel",group:"Motion"},
+ {id:"diff.proc",name:"Differential · 28T",desc:"Splits torque to left/right axles (ωL + ωR = 2ωC)",teeth:28,color:0x5b6775,kind:"diff",group:"Motion"},
+ {id:"ujoint.proc",name:"Universal / CV joint",desc:"Transmits torque across moving suspension angles",color:0x95a3b3,kind:"ujoint",group:"Connectors"},
+ {id:"tierod.proc",name:"Steering tie-rod · 4L",desc:"Links steering rack to wheel knuckle ball joint",length:88,color:0xd94b3d,kind:"tierod",group:"Connectors"}
 ];
 const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connections=[];
 const connectors=createConnectorSystem({THREE,pitch,partMap,instances,connections});
@@ -618,6 +621,33 @@ function createMesh(def){
    lug.rotation.x=-a;lug.castShadow=true;g.add(lug);
   }
   g.add(tire,rim);return g;
+ }
+ if(def.kind==="diff"){
+  const g=new THREE.Group();
+  const housing=new THREE.Mesh(new THREE.CylinderGeometry(18,18,34,18),new THREE.MeshStandardMaterial({color:def.color,roughness:.45,metalness:.3}));
+  housing.rotation.z=Math.PI/2;housing.castShadow=true;
+  const ring=new THREE.Mesh(new THREE.CylinderGeometry(24,24,6,24),new THREE.MeshStandardMaterial({color:0x2d3540,roughness:.4,metalness:.35}));
+  ring.rotation.z=Math.PI/2;ring.position.x=-12;ring.castShadow=true;
+  const outGeo=new THREE.CylinderGeometry(5,5,54,10);
+  const out=new THREE.Mesh(outGeo,new THREE.MeshStandardMaterial({color:0x22262c,roughness:.45}));
+  out.rotation.z=Math.PI/2;
+  g.add(housing,ring,out);return g;
+ }
+ if(def.kind==="ujoint"){
+  const g=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color:def.color,roughness:.3,metalness:.6});
+  const yoke1=new THREE.Mesh(new THREE.BoxGeometry(10,14,14),mat);yoke1.position.x=-9;
+  const yoke2=new THREE.Mesh(new THREE.BoxGeometry(10,14,14),mat);yoke2.position.x=9;
+  const cross=new THREE.Mesh(new THREE.SphereGeometry(6.5,12,10),new THREE.MeshStandardMaterial({color:0x36404d,roughness:.35,metalness:.65}));
+  yoke1.castShadow=true;yoke2.castShadow=true;cross.castShadow=true;g.add(yoke1,yoke2,cross);return g;
+ }
+ if(def.kind==="tierod"){
+  const g=new THREE.Group(),len=def.length||88;
+  const rod=new THREE.Mesh(new THREE.CylinderGeometry(3.5,3.5,len-14,12),new THREE.MeshStandardMaterial({color:def.color,roughness:.4}));
+  rod.rotation.z=Math.PI/2;rod.castShadow=true;
+  const endMat=new THREE.MeshStandardMaterial({color:0x262d36,roughness:.5});
+  const eL=new THREE.Mesh(new THREE.SphereGeometry(6.5,12,10),endMat);eL.position.x=-len/2+7;
+  const eR=new THREE.Mesh(new THREE.SphereGeometry(6.5,12,10),endMat);eR.position.x=len/2-7;
+  eL.castShadow=true;eR.castShadow=true;g.add(rod,eL,eR);return g;
  }
  let geometry,material;
  if(def.kind==="beam"){geometry=beamGeometry(def.holes);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.48,metalness:.02})}

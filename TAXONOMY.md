@@ -151,3 +151,19 @@ Auditing whether a **cheaper projection (row)** can safely feed or stand in for 
 
 > Key engineering takeaway (`REM-07.02` & `RSM-03.05`): **no single representation is Admissible everywhere.** Trying to force LDraw meshes to do typing/DOF or forcing stripped bar edges to do collision checks creates systemic friction (`REM-01.02`).
 
+---
+
+## 9. Anti-Whackamole Generalization Playbook (`RSM-03.04`, `REM-01.05`)
+
+Instead of writing a bespoke solver every time we add a cool part (differential, planetary, rack, worm, steering), collapse them into **4 universal primitives**:
+
+| Universal Primitive | Equation / Rule | Mechanisms It Replaces (zero special cases!) | Solver in Repo |
+|---|---|---|---|
+| **1. Rigid Weld (Quotient)** | DSU equivalence class over `fixed` joints | Stacked beams, pinned subframes, gears locked on axles | [`compiler.js`](compiler.js) `compileModule` |
+| **2. Joint Frame (Kinematics)** | Point/axis/ball alignment (`pin`, `hinge`, `ball`, `ujoint`) | 4-bar linkages, double wishbones, knuckles, N-joint arms | [`connectors.js`](connectors.js), [`engine.js`](engine.js) |
+| **3. Linear Ratio (`Σ cᵢ xᵢ = b`)** | Iterative Gauss–Seidel relaxation + per-constraint residual | **Gear trains, Willis planetary, open differentials, rack-and-pinion, worm drives, multi-axle transfer cases** | [`engine.js`](engine.js) `solveLinearConstraints` |
+| **4. Conservative Envelope (CEGAR)** | Fattening margin $\epsilon$ + lazy unpack + trajectory sweep | Static collisions, overhanging beam clearance, shock-through-arm clipping | [`lod.js`](lod.js) `lazyUnpackCheck`, `sweptClearanceCheck` |
+
+> **Why this kills whackamole:** Adding a **new drivetrain part** (e.g., a 2-speed gearbox or Torsen diff) only requires declaring its **ports** and its **linear ratio row** `Σ cᵢ xᵢ = b`. Over-constrained loops automatically fail loudly with `converged: false` and the exact offending `unmetConstraints`.
+
+

@@ -571,3 +571,78 @@ test("Q3.3 sweptClearanceCheck: catches naive shock-through-wishbone clipping & 
   assert.equal(fixed.violationCount, 0);
   assert.ok(fixed.minClearance > 0, "minimum clearance margin must stay strictly positive");
 });
+
+test("anti-whackamole generalization: one solveLinearConstraints handles gears, Willis planetary, open diff & conflicts", () => {
+  const engine = createEngine({ THREE, partMap, pitch: PITCH });
+
+  // 1. 3:1 gear train: 12*w1 + 36*w2 = 0
+  const gears = engine.solveLinearConstraints({
+    constraints: [{ id: "mesh-12-36", terms: { w1: 12, w2: 36 }, rhs: 0 }],
+    pinned: { w1: 3 },
+  });
+  assert.equal(gears.converged, true);
+  assert.ok(Math.abs(gears.values.w2 - (-1)) < 1e-4, "12T driving 36T at 3 must spin output at -1");
+
+  // 2. Willis planetary (sun=12T, ring=36T held fixed -> carrier = sun / 4!)
+  const planetary = engine.solveLinearConstraints({
+    constraints: [{ id: "willis", terms: { wS: 12, wR: 36, wC: -48 }, rhs: 0 }],
+    pinned: { wS: 4, wR: 0 },
+  });
+  assert.equal(planetary.converged, true);
+  assert.ok(Math.abs(planetary.values.wC - 1) < 1e-4, "4:1 planetary must emerge from same equation");
+
+  // 3. Open differential (carrier=5, left wheel stalled at 0 -> right wheel MUST double to 10!)
+  const diff = engine.solveLinearConstraints({
+    constraints: [{ id: "diff", terms: { wL: 1, wR: 1, wC: -2 }, rhs: 0 }],
+    pinned: { wC: 5, wL: 0 },
+  });
+  assert.equal(diff.converged, true);
+  assert.ok(Math.abs(diff.values.wR - 10) < 1e-4, "stalling left wheel must double right wheel speed");
+
+  // 4. Over-constrained conflict MUST fail loudly and report unmetConstraints!
+  const conflict = engine.solveLinearConstraints({
+    constraints: [
+      { id: "lock-a", terms: { w1: 1, w2: -1 }, rhs: 0 },
+      { id: "lock-b", terms: { w1: 1, w2: -2 }, rhs: 0 },
+    ],
+    pinned: { w1: 4 },
+  });
+  assert.equal(conflict.converged, false, "contradictory constraints must NOT silently succeed");
+  assert.ok(conflict.unmetConstraints.length > 0);
+});
+
+test("drivetrain ports (diff, ujoint, tierod) and Ackermann steering geometry", () => {
+  const engine = createEngine({ THREE, partMap, pitch: PITCH });
+  const dtMap = new Map([
+    ...partMap.entries(),
+    ["diff.proc", { id: "diff.proc", name: "Diff 28T", kind: "diff", teeth: 28 }],
+    ["ujoint.proc", { id: "ujoint.proc", name: "U-Joint", kind: "ujoint" }],
+    ["tierod.proc", { id: "tierod.proc", name: "Tie-Rod", kind: "tierod", length: 88 }],
+    ["balljoint.proc", { id: "balljoint.proc", name: "Ball Joint", kind: "balljoint" }],
+  ]);
+  const conn = createConnectorSystem({ THREE, pitch: PITCH, partMap: dtMap, instances: [], connections: [] });
+
+  assert.equal(
+    conn.arePortsCompatible(
+      conn.getPortDefinition(dtMap.get("diff.proc"), "out:left"),
+      conn.getPortDefinition(dtMap.get("3705.dat"), "shaft"),
+      "diff-output",
+      "revolute",
+    ),
+    true,
+  );
+  assert.equal(
+    conn.arePortsCompatible(
+      conn.getPortDefinition(dtMap.get("tierod.proc"), "left"),
+      conn.getPortDefinition(dtMap.get("balljoint.proc"), "ball"),
+      "tie-rod-link",
+      "spherical",
+    ),
+    true,
+  );
+
+  // Ackermann check: turning left -> inner (left) wheel turns sharper than outer (right) wheel
+  const ack = engine.solveSteeringAckermann({ steerAngle: 0.35, wheelbase: 220, trackWidth: 316 });
+  assert.ok(ack.leftAngle > ack.rightAngle, "inner wheel must turn sharper than outer wheel (Ackermann)");
+  assert.ok(Number.isFinite(ack.turnRadius) && ack.turnRadius > 0);
+});
