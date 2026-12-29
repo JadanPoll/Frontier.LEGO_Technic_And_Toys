@@ -1551,25 +1551,30 @@ function loadPreset(name){
   msg("Twin-Beam Hinge · long pin spans both beams!");
  }else if(name==="compiled-twin-4bar"){
   assemblyName="Compiled Twin 4-Bar";
+  const layerY=BEAM_THICKNESS/pitch,half=BEAM_THICKNESS/(2*pitch);
   const fourBarUnit={
    language:"frontier.lego.build",
    version:"0.1",
-   assembly:{id:"four-bar-unit",name:"4-Bar Submechanism",coordinateUnit:"stud"},
+   assembly:{id:"four-bar-unit",name:"Closed 4-Bar Submechanism",coordinateUnit:"stud"},
    parts:[
     {id:"ground",part:"32524.dat",assemblyId:"four-bar-unit",step:0,pose:{position:[0,0,0],rotation:[0,0,0]}},
-    {id:"crank",part:"32523.dat",assemblyId:"four-bar-unit",step:1,pose:{position:[-2,0,1],rotation:[0,Math.PI/2,0]}},
-    {id:"rocker",part:"32316.dat",assemblyId:"four-bar-unit",step:1,pose:{position:[2,0,2],rotation:[0,Math.PI/2,0]}},
-    {id:"coupler",part:"32316.dat",assemblyId:"four-bar-unit",step:2,pose:{position:[0,0,3],rotation:[0,0,0]}},
-    {id:"pin-o2",part:"2780.dat",assemblyId:"four-bar-unit",step:1,pose:{position:[-2,0,0],rotation:[0,0,0]}},
-    {id:"pin-o4",part:"2780.dat",assemblyId:"four-bar-unit",step:1,pose:{position:[2,0,0],rotation:[0,0,0]}},
-    {id:"pin-b",part:"2780.dat",assemblyId:"four-bar-unit",step:2,pose:{position:[-2,0,2],rotation:[0,0,0]}},
-    {id:"pin-c",part:"2780.dat",assemblyId:"four-bar-unit",step:2,pose:{position:[2,0,4],rotation:[0,0,0]}}
+    {id:"coupler",part:"32316.dat",assemblyId:"four-bar-unit",step:2,pose:{position:[0,0,-2],rotation:[0,0,0]}},
+    {id:"crank",part:"32523.dat",assemblyId:"four-bar-unit",step:1,pose:{position:[-2,layerY,-1],rotation:[0,Math.PI/2,0]}},
+    {id:"rocker",part:"32523.dat",assemblyId:"four-bar-unit",step:1,pose:{position:[2,layerY,-1],rotation:[0,Math.PI/2,0]}},
+    {id:"pin-o2",part:"2780.dat",assemblyId:"four-bar-unit",step:1,pose:{position:[-2,half,0],rotation:[0,0,0]}},
+    {id:"pin-o4",part:"2780.dat",assemblyId:"four-bar-unit",step:1,pose:{position:[2,half,0],rotation:[0,0,0]}},
+    {id:"pin-b",part:"2780.dat",assemblyId:"four-bar-unit",step:2,pose:{position:[-2,half,-2],rotation:[0,0,0]}},
+    {id:"pin-c",part:"2780.dat",assemblyId:"four-bar-unit",step:2,pose:{position:[2,half,-2],rotation:[0,0,0]}}
    ],
    connections:[
-    {id:"c1",type:"pin-through-hole",from:{partId:"pin-o2",port:"shaft",offset:0},to:{partId:"ground",port:"hole:2"},mobility:"fixed"},
-    {id:"c2",type:"pin-through-hole",from:{partId:"pin-o4",port:"shaft",offset:0},to:{partId:"ground",port:"hole:6"},mobility:"fixed"},
-    {id:"c3",type:"pin-through-hole",from:{partId:"pin-b",port:"shaft",offset:0},to:{partId:"crank",port:"hole:1"},mobility:"revolute"},
-    {id:"c4",type:"pin-through-hole",from:{partId:"pin-c",port:"shaft",offset:0},to:{partId:"rocker",port:"hole:1"},mobility:"revolute"}
+    {id:"c1",type:"pin-through-hole",from:{partId:"pin-o2",port:"shaft",offset:-half},to:{partId:"ground",port:"hole:2"},mobility:"fixed"},
+    {id:"c2",type:"pin-through-hole",from:{partId:"pin-o2",port:"shaft",offset:half},to:{partId:"crank",port:"hole:1"},mobility:"revolute"},
+    {id:"c3",type:"pin-through-hole",from:{partId:"pin-o4",port:"shaft",offset:-half},to:{partId:"ground",port:"hole:6"},mobility:"fixed"},
+    {id:"c4",type:"pin-through-hole",from:{partId:"pin-o4",port:"shaft",offset:half},to:{partId:"rocker",port:"hole:1"},mobility:"revolute"},
+    {id:"c5",type:"pin-through-hole",from:{partId:"pin-b",port:"shaft",offset:half},to:{partId:"crank",port:"hole:3"},mobility:"fixed"},
+    {id:"c6",type:"pin-through-hole",from:{partId:"pin-b",port:"shaft",offset:-half},to:{partId:"coupler",port:"hole:1"},mobility:"revolute"},
+    {id:"c7",type:"pin-through-hole",from:{partId:"pin-c",port:"shaft",offset:half},to:{partId:"rocker",port:"hole:3"},mobility:"fixed"},
+    {id:"c8",type:"pin-through-hole",from:{partId:"pin-c",port:"shaft",offset:-half},to:{partId:"coupler",port:"hole:5"},mobility:"revolute"}
    ],
    exports:{
     ground_left:{partId:"ground",port:"hole:1"},
@@ -1589,12 +1594,13 @@ function loadPreset(name){
   dag.rule("fourBar.o",[],()=>compiler.compileModule(fourBarUnit));
   dag.rule("tie.o",[],()=>compiler.compileModule(tieBarUnit));
   dag.rule("fourBar.lod",["fourBar.o"],(deps)=>lodPipeline.verifyCompiledModule(deps["fourBar.o"]));
+  dag.rule("fourBar.landscape",[],()=>lodPipeline.landscapeSweep({linkLengths:{a:2,b:4,c:2,d:4},samples:25}));
   dag.rule("twin4Bar.linked",["fourBar.o","tie.o","fourBar.lod"],(deps)=>compiler.linkModules({
    name:"Compiled Twin 4-Bar",
    instances:[
     {id:"left-4bar",object:deps["fourBar.o"],pose:{position:[-4.5,0,0],rotation:[0,0,0]}},
     {id:"right-4bar",object:compiler.compileModule(fourBarUnit),pose:{position:[4.5,0,0],rotation:[0,0,0]}},
-    {id:"tie",object:deps["tie.o"],pose:{position:[-4.5,0,3],rotation:[0,0,0]}}
+    {id:"tie",object:deps["tie.o"],pose:{position:[-4.5,0,-2],rotation:[0,0,0]}}
    ],
    links:[
     {id:"link-left-coupler",type:"pin-through-hole",mobility:"revolute",from:{instanceId:"tie",port:"shaft"},to:{instanceId:"left-4bar",port:"coupler_mid"}}
@@ -1603,6 +1609,7 @@ function loadPreset(name){
   }));
   const linked=dag.build("twin4Bar.linked");
   const lod=dag.build("fourBar.lod");
+  const landscape=dag.build("fourBar.landscape");
   for(const item of linked.flattenedDocument.parts){
    const def=partMap.get(item.part),pos=item.pose.position,rot=item.pose.rotation;
    makeInstance(def,pos[0]*pitch,pos[2]*pitch,rot[1],{id:item.id,step:item.step,y:pos[1]*pitch,rotation:rot});
@@ -1617,11 +1624,20 @@ function loadPreset(name){
    boundRigidBodies:compiledWorld.bodies.length,
    boundMeshes:boundMeshCount,
    lod:lod.summary,
+   landscape:{
+    samples:landscape.samples,
+    feasibleCount:landscape.feasibleCount,
+    infeasibleCount:landscape.infeasibleCount,
+    minMargin:landscape.minMargin,
+    maxGradient:landscape.maxGradient,
+    refineFraction:landscape.refineFraction,
+    refineCount:landscape.refineWindows.length,
+   },
    warnings:lod.stages.flatMap(s=>s.warnings||[]),
    detailChecks:lod.stages[3]?.detailChecks||[],
   };
-  camera.position.set(170,175,230);controls.target.set(0,12,24);
-  msg(`Compiled Twin 4-Bar · ${linked.stats.rawParts} parts → ${linked.stats.condensedBodies} bodies (${boundMeshCount} bound) · LOD0 stripped ${lod.summary.strippedPorts} holes`);
+  camera.position.set(170,175,230);controls.target.set(0,12,-10);
+  msg(`Twin 4-Bar · ${linked.stats.rawParts}→${linked.stats.condensedBodies} bodies · ${lod.summary.estimatedDOF} DOF/unit · ${Math.round(landscape.refineFraction*100)}% swept windows flagged`);
  }else{
   assemblyName="Untitled build";
   makeInstance(partMap.get("32316.dat"),0,0,0,{step:0});

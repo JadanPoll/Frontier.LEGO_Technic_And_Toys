@@ -355,7 +355,7 @@ export function createConnectorSystem({ THREE, pitch, partMap, instances, connec
         const pinAxis = new THREE.Vector3(...fromPort.localAxis).applyEuler(pinRotation);
         const holeAxis = new THREE.Vector3(...toPort.localAxis).applyEuler(beamRotation);
         const expectedPinPosition = holePosition
-          .addScaledVector(pinAxis, -offset * pitch);
+          .addScaledVector(pinAxis, -offset);
         const actualPinPosition = new THREE.Vector3(...fromPart.pose.position);
 
         if (

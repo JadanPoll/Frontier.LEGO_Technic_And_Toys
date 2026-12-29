@@ -258,6 +258,91 @@ export function createLODPipeline({ THREE, connectors, partMap, pitch = 22 }) {
     };
   }
 
+  /**
+   * Bio-inspired coarse stability landscape sweep (analogous to coarse-grained
+   * cell/protein energy-landscape sampling):
+   * Evaluates a cheap analytical closure + clearance metric across many
+   * initialization points (e.g. crank angles), computes a stability gradient,
+   * and outputs ONLY the high-violation/uncertain windows requiring LOD 2/3 refinement.
+   */
+  function landscapeSweep({
+    linkLengths = { a: 2, b: 4, c: 2, d: 4 },
+    samples = 24,
+    angleRange = [0, Math.PI * 2],
+    clearanceThreshold = 0.25,
+  } = {}) {
+    const { a, b, c, d } = linkLengths;
+    const [start, end] = angleRange;
+    const points = [];
+    const refineWindows = [];
+    let minMargin = Infinity;
+    let infeasibleCount = 0;
+
+    for (let i = 0; i < samples; i++) {
+      const t = samples > 1 ? i / (samples - 1) : 0;
+      const theta = start + t * (end - start);
+      const bx = a * Math.cos(theta);
+      const bz = -a * Math.sin(theta);
+      const dist = Math.hypot(d - bx, -bz);
+
+      // Closure margin > 0 means valid triangle; near 0 means dead-center singularity; < 0 means infeasible
+      const upperMargin = (b + c) - dist;
+      const lowerMargin = dist - Math.abs(b - c);
+      const margin = Math.min(upperMargin, lowerMargin);
+      const feasible = margin >= 0;
+      if (!feasible) infeasibleCount++;
+      if (margin < minMargin) minMargin = margin;
+
+      const energy = feasible
+        ? margin < clearanceThreshold
+          ? 1 - margin / Math.max(1e-6, clearanceThreshold)
+          : 0
+        : 2 + Math.abs(margin);
+
+      const point = {
+        index: i,
+        theta: Number(theta.toFixed(4)),
+        dist: Number(dist.toFixed(4)),
+        margin: Number(margin.toFixed(4)),
+        feasible,
+        violationEnergy: Number(energy.toFixed(4)),
+      };
+      points.push(point);
+
+      if (!feasible || margin < clearanceThreshold) {
+        refineWindows.push({
+          theta: point.theta,
+          reason: !feasible ? "loop-closure-violation" : "near-singularity",
+          margin: point.margin,
+          energy: point.violationEnergy,
+        });
+      }
+    }
+
+    // Approximate stability gradient |dE/dtheta| between adjacent samples
+    let maxGradient = 0;
+    for (let i = 1; i < points.length; i++) {
+      const dTheta = Math.max(1e-6, Math.abs(points[i].theta - points[i - 1].theta));
+      const grad = Math.abs(points[i].violationEnergy - points[i - 1].violationEnergy) / dTheta;
+      if (grad > maxGradient) maxGradient = grad;
+    }
+
+    const totalCostRatio = samples > 0 ? Number((refineWindows.length / samples).toFixed(2)) : 0;
+
+    return {
+      linkLengths: { a, b, c, d },
+      samples,
+      feasibleCount: samples - infeasibleCount,
+      infeasibleCount,
+      minMargin: Number(minMargin.toFixed(4)),
+      maxGradient: Number(maxGradient.toFixed(4)),
+      refineFraction: totalCostRatio,
+      needsRefinement: refineWindows.length > 0,
+      refineWindows,
+      points,
+    };
+  }
+
   return Object.freeze({
     decimatePart,
     runLOD0,
@@ -265,5 +350,6 @@ export function createLODPipeline({ THREE, connectors, partMap, pitch = 22 }) {
     runLOD2,
     runLOD3,
     verifyCompiledModule,
+    landscapeSweep,
   });
 }

@@ -395,3 +395,62 @@ test("Q4.1 canary: bindCompiledWorld drives N fused meshes from 1 condensed body
   assert.ok(Math.abs(pLeft.x - 100) < 1e-4 && Math.abs(pLeft.z - (50 + 2 * PITCH)) < 1e-4, "left pin must follow rigidly");
   assert.ok(Math.abs(pRight.x - 100) < 1e-4 && Math.abs(pRight.z - (50 - 2 * PITCH)) < 1e-4, "right pin must follow rigidly");
 });
+
+test("exact 1-DOF closed parallelogram 4-bar linkage: 8 parts -> 4 bodies, 4 revolute joints", () => {
+  const layerY = 20 / PITCH;
+  const half = 10 / PITCH;
+  const closedFourBar = {
+    language: "frontier.lego.build",
+    version: "0.1",
+    assembly: { id: "four-bar-closed", name: "Closed 4-Bar", coordinateUnit: "stud" },
+    parts: [
+      { id: "ground", part: "32524.dat", assemblyId: "four-bar-closed", step: 0, pose: { position: [0, 0, 0], rotation: [0, 0, 0] } },
+      { id: "coupler", part: "32316.dat", assemblyId: "four-bar-closed", step: 2, pose: { position: [0, 0, -2], rotation: [0, 0, 0] } },
+      { id: "crank", part: "32523.dat", assemblyId: "four-bar-closed", step: 1, pose: { position: [-2, layerY, -1], rotation: [0, Math.PI / 2, 0] } },
+      { id: "rocker", part: "32523.dat", assemblyId: "four-bar-closed", step: 1, pose: { position: [2, layerY, -1], rotation: [0, Math.PI / 2, 0] } },
+      { id: "pin-o2", part: "2780.dat", assemblyId: "four-bar-closed", step: 1, pose: { position: [-2, half, 0], rotation: [0, 0, 0] } },
+      { id: "pin-o4", part: "2780.dat", assemblyId: "four-bar-closed", step: 1, pose: { position: [2, half, 0], rotation: [0, 0, 0] } },
+      { id: "pin-b", part: "2780.dat", assemblyId: "four-bar-closed", step: 2, pose: { position: [-2, half, -2], rotation: [0, 0, 0] } },
+      { id: "pin-c", part: "2780.dat", assemblyId: "four-bar-closed", step: 2, pose: { position: [2, half, -2], rotation: [0, 0, 0] } },
+    ],
+    connections: [
+      { id: "c1", type: "pin-through-hole", from: { partId: "pin-o2", port: "shaft", offset: -half }, to: { partId: "ground", port: "hole:2" }, mobility: "fixed" },
+      { id: "c2", type: "pin-through-hole", from: { partId: "pin-o2", port: "shaft", offset: half }, to: { partId: "crank", port: "hole:1" }, mobility: "revolute" },
+      { id: "c3", type: "pin-through-hole", from: { partId: "pin-o4", port: "shaft", offset: -half }, to: { partId: "ground", port: "hole:6" }, mobility: "fixed" },
+      { id: "c4", type: "pin-through-hole", from: { partId: "pin-o4", port: "shaft", offset: half }, to: { partId: "rocker", port: "hole:1" }, mobility: "revolute" },
+      { id: "c5", type: "pin-through-hole", from: { partId: "pin-b", port: "shaft", offset: half }, to: { partId: "crank", port: "hole:3" }, mobility: "fixed" },
+      { id: "c6", type: "pin-through-hole", from: { partId: "pin-b", port: "shaft", offset: -half }, to: { partId: "coupler", port: "hole:1" }, mobility: "revolute" },
+      { id: "c7", type: "pin-through-hole", from: { partId: "pin-c", port: "shaft", offset: half }, to: { partId: "rocker", port: "hole:3" }, mobility: "fixed" },
+      { id: "c8", type: "pin-through-hole", from: { partId: "pin-c", port: "shaft", offset: -half }, to: { partId: "coupler", port: "hole:5" }, mobility: "revolute" },
+    ],
+    exports: {
+      ground_left: { partId: "ground", port: "hole:1" },
+      coupler_mid: { partId: "coupler", port: "hole:3" },
+    },
+  };
+
+  const lod = createLODPipeline({ THREE, connectors, partMap, pitch: PITCH });
+  const compiled = compiler.compileModule(closedFourBar);
+  const report = lod.verifyCompiledModule(compiled);
+
+  assert.equal(compiled.metrics.rawParts, 8);
+  assert.equal(compiled.metrics.condensedBodies, 4);
+  assert.equal(compiled.metrics.activeJoints, 4);
+  assert.equal(compiled.metrics.isClosedLoop, true);
+  assert.equal(report.summary.estimatedDOF, 1, "closed parallelogram 4-bar must have exactly 1 DOF");
+});
+
+test("bio-inspired landscapeSweep selectively flags singularities & violations without refining safe basins", () => {
+  const lod = createLODPipeline({ THREE, connectors, partMap, pitch: PITCH });
+
+  // Parallelogram 4-bar: touches dead-center singularities at 0 and pi, feasible everywhere else
+  const para = lod.landscapeSweep({ linkLengths: { a: 2, b: 4, c: 2, d: 4 }, samples: 25 });
+  assert.equal(para.infeasibleCount, 0);
+  assert.equal(para.needsRefinement, true, "near-singularity dead centers should trigger selective refinement");
+  assert.ok(para.refineFraction < 0.5, "only a small subset of windows should need expensive refinement");
+
+  // Impossible linkage: crank=6, coupler=1, rocker=1, ground=4 -> infeasible violations!
+  const broken = lod.landscapeSweep({ linkLengths: { a: 6, b: 1, c: 1, d: 4 }, samples: 12 });
+  assert.ok(broken.infeasibleCount > 0, "impossible linkage must report loop-closure violations");
+  assert.ok(broken.maxGradient > 0, "stability gradient should be positive across violation boundaries");
+});
