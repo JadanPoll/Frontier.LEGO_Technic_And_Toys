@@ -837,6 +837,75 @@ export function createEngine({ THREE, partMap = new Map(), pitch = 22 }) {
     };
   }
 
+  /**
+   * General Position-Based Dynamics (PBD) distance-constraint relaxation solver.
+   * Solves ANY closed-loop linkage (4-bar, 6-bar, scissor lift, Strandbeest walking leg!)
+   * from a single primitive: `distance(node[a], node[b]) == length`.
+   */
+  function solveDistanceConstraints({
+    nodes = {},
+    edges = [],
+    pinned = {},
+    iterations = 64,
+    tol = 0.1,
+  } = {}) {
+    const pos = {};
+    for (const [id, p] of Object.entries(nodes)) {
+      pos[id] = [p[0], p[1]];
+    }
+    for (const [id, p] of Object.entries(pinned)) {
+      pos[id] = [p[0], p[1]];
+    }
+
+    for (let it = 0; it < iterations; it++) {
+      for (const edge of edges) {
+        const pA = pos[edge.a];
+        const pB = pos[edge.b];
+        if (!pA || !pB) continue;
+        const fixA = edge.a in pinned;
+        const fixB = edge.b in pinned;
+        if (fixA && fixB) continue;
+
+        const dx = pB[0] - pA[0];
+        const dy = pB[1] - pA[1];
+        const dist = Math.hypot(dx, dy);
+        if (dist < 1e-8) continue;
+        const diff = (dist - edge.length) / dist;
+
+        if (fixA) {
+          pB[0] -= dx * diff;
+          pB[1] -= dy * diff;
+        } else if (fixB) {
+          pA[0] += dx * diff;
+          pA[1] += dy * diff;
+        } else {
+          pA[0] += dx * diff * 0.5;
+          pA[1] += dy * diff * 0.5;
+          pB[0] -= dx * diff * 0.5;
+          pB[1] -= dy * diff * 0.5;
+        }
+      }
+    }
+
+    let maxResidual = 0;
+    const unmetEdges = [];
+    for (const edge of edges) {
+      const pA = pos[edge.a];
+      const pB = pos[edge.b];
+      if (!pA || !pB) continue;
+      const err = Math.abs(Math.hypot(pB[0] - pA[0], pB[1] - pA[1]) - edge.length);
+      if (err > maxResidual) maxResidual = err;
+      if (err > tol) unmetEdges.push({ a: edge.a, b: edge.b, residual: Number(err.toFixed(4)) });
+    }
+
+    return {
+      nodes: pos,
+      maxResidual: Number(maxResidual.toFixed(5)),
+      converged: unmetEdges.length === 0,
+      unmetEdges,
+    };
+  }
+
   return Object.freeze({
     createBody,
     setFixed,
@@ -855,6 +924,7 @@ export function createEngine({ THREE, partMap = new Map(), pitch = 22 }) {
     solveLinearConstraints,
     solveSteeringAckermann,
     solveActuatorTriangle,
+    solveDistanceConstraints,
     gearPitchRadius,
   });
 }

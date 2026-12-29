@@ -219,6 +219,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
       <details id="presetsMenu" class="tool-menu"><summary title="Starter builds & live mechanisms" aria-label="Presets">★</summary><div class="tool-popover">
         <button class="preset-btn" data-preset="chassis-8x8">🛻 8×8 Suspension Chassis</button>
         <button class="preset-btn" data-preset="excavator">🏗️ Hydraulic Excavator</button>
+        <button class="preset-btn" data-preset="walking-leg">🦵 Walking Leg (PBD)</button>
         <button class="preset-btn" data-preset="planetary">◎ Planetary 4:1</button>
         <button class="preset-btn" data-preset="four-bar">⬡ 4-Bar Linkage</button>
         <button class="preset-btn" data-preset="compiled-twin-4bar">🧩 Compiled Twin 4-Bar</button>
@@ -1871,6 +1872,80 @@ function loadPreset(name){
   mechPlaying=true;mechTime=0;
   camera.position.set(260,185,295);controls.target.set(60,95,0);
   msg("Hydraulic Excavator · 56T turntable + 3 telescoping actuators!");
+ }else if(name==="walking-leg"){
+  assemblyName="Twin Walking Leg (PBD Relaxation)";
+  // Rigid chassis spine mounted above ground
+  makeInstance(partMap.get("frame5x7.proc"),28,0,0,{id:"walker-spine",step:0,y:108});
+  mechRigGroup=new THREE.Group();
+  scene.add(mechRigGroup);
+  const legBarMat=new THREE.MeshStandardMaterial({color:0x1670d2,roughness:.42});
+  const legBarMat2=new THREE.MeshStandardMaterial({color:0xe86b2b,roughness:.42});
+  const pinMat=new THREE.MeshStandardMaterial({color:0x222933,roughness:.45});
+  const footMat=new THREE.MeshStandardMaterial({color:0xf2b71d,roughness:.4});
+  const makeLinkBar=(mat,thick=12)=>{
+   const m=new THREE.Mesh(new THREE.BoxGeometry(1,thick,12),mat);m.castShadow=true;mechRigGroup.add(m);return m;
+  };
+  const makeJointPin=()=>{
+   const m=new THREE.Mesh(new THREE.CylinderGeometry(7,7,18,14),pinMat);m.rotation.x=Math.PI/2;m.castShadow=true;mechRigGroup.add(m);return m;
+  };
+  const makeFoot=()=>{
+   const m=new THREE.Mesh(new THREE.SphereGeometry(10,14,10),footMat);m.castShadow=true;mechRigGroup.add(m);return m;
+  };
+  const legs=[-34,34].map((z,i)=>({
+   z,
+   phase:i*Math.PI,
+   prevNodes:{
+    knee:[-8,136],
+    ankle:[-24,84],
+   },
+   bars:{
+    crank:makeLinkBar(legBarMat2,11),
+    rocker:makeLinkBar(legBarMat),
+    couplerA:makeLinkBar(legBarMat),
+    couplerB:makeLinkBar(legBarMat2),
+    shin:makeLinkBar(legBarMat),
+   },
+   pins:{
+    ground:makeJointPin(),
+    crankCenter:makeJointPin(),
+    crankPin:makeJointPin(),
+    knee:makeJointPin(),
+    ankle:makeJointPin(),
+    foot:makeFoot(),
+   },
+  }));
+  // Precompute foot gait loop trace via the exact same universal PBD solver!
+  const gaitPts=[];
+  const gState={knee:[-8,136],ankle:[-24,84]};
+  const gEdges=[
+   {a:"ground",b:"knee",length:68},
+   {a:"crankPin",b:"knee",length:66},
+   {a:"crankPin",b:"ankle",length:92},
+   {a:"knee",b:"ankle",length:58},
+  ];
+  for(let s=0;s<=64;s++){
+   const a=s*Math.PI*2/64;
+   const cPin=[56+Math.cos(a)*26,120+Math.sin(a)*26];
+   const sol=engine.solveDistanceConstraints({
+    nodes:{knee:gState.knee,ankle:gState.ankle},
+    edges:gEdges,
+    pinned:{ground:[0,118],crankPin:cPin},
+    iterations:48,
+   });
+   gState.knee=sol.nodes.knee;gState.ankle=sol.nodes.ankle;
+   const fx=sol.nodes.ankle[0]+(sol.nodes.ankle[0]-sol.nodes.knee[0])*0.9;
+   const fy=sol.nodes.ankle[1]+(sol.nodes.ankle[1]-sol.nodes.knee[1])*0.9;
+   gaitPts.push(new THREE.Vector3(fx,fy,34));
+  }
+  const gaitLine=new THREE.Line(
+   new THREE.BufferGeometry().setFromPoints(gaitPts),
+   new THREE.LineBasicMaterial({color:0xf2a51a}),
+  );
+  mechRigGroup.add(gaitLine);
+  activeMech={mode:"walking-leg",omega:2.1,legs,edges:gEdges,label:"Walking Leg (PBD)"};
+  mechPlaying=true;mechTime=0;
+  camera.position.set(175,165,285);controls.target.set(0,82,0);
+  msg("Walking Leg · 2-loop closed linkage driven by universal PBD distance relaxation!");
  }else{
   assemblyName="Untitled build";
   makeInstance(partMap.get("32316.dat"),0,0,0,{step:0});
@@ -1888,6 +1963,44 @@ function updateActiveMech(delta){
  if(!activeMech||!mechPlaying||explodeAmount>0.01)return;
  const step=delta*mechSpeedMul;
  mechTime+=step;
+ if(activeMech.mode==="walking-leg"){
+  const placeBar=(mesh,pA,pB,z)=>{
+   const dx=pB[0]-pA[0],dy=pB[1]-pA[1],len=Math.hypot(dx,dy);
+   mesh.position.set((pA[0]+pB[0])/2,(pA[1]+pB[1])/2,z);
+   mesh.rotation.z=Math.atan2(dy,dx);
+   mesh.scale.x=Math.max(1,len);
+  };
+  let worstErr=0;
+  for(const leg of activeMech.legs){
+   const a=mechTime*activeMech.omega+leg.phase;
+   const ground=[0,118],crankCenter=[56,120];
+   const crankPin=[crankCenter[0]+Math.cos(a)*26,crankCenter[1]+Math.sin(a)*26];
+   const sol=engine.solveDistanceConstraints({
+    nodes:leg.prevNodes,
+    edges:activeMech.edges,
+    pinned:{ground,crankPin},
+    iterations:48,
+   });
+   leg.prevNodes.knee=sol.nodes.knee;
+   leg.prevNodes.ankle=sol.nodes.ankle;
+   if(sol.maxResidual>worstErr)worstErr=sol.maxResidual;
+   const knee=sol.nodes.knee,ankle=sol.nodes.ankle;
+   const foot=[ankle[0]+(ankle[0]-knee[0])*0.9,ankle[1]+(ankle[1]-knee[1])*0.9];
+   placeBar(leg.bars.crank,crankCenter,crankPin,leg.z);
+   placeBar(leg.bars.rocker,ground,knee,leg.z);
+   placeBar(leg.bars.couplerA,crankPin,knee,leg.z);
+   placeBar(leg.bars.couplerB,crankPin,ankle,leg.z);
+   placeBar(leg.bars.shin,knee,foot,leg.z);
+   leg.pins.ground.position.set(ground[0],ground[1],leg.z);
+   leg.pins.crankCenter.position.set(crankCenter[0],crankCenter[1],leg.z);
+   leg.pins.crankPin.position.set(crankPin[0],crankPin[1],leg.z);
+   leg.pins.knee.position.set(knee[0],knee[1],leg.z);
+   leg.pins.ankle.position.set(ankle[0],ankle[1],leg.z);
+   leg.pins.foot.position.set(foot[0],foot[1],leg.z);
+  }
+  updateMechBanner(null,null,`Walking Leg (PBD) · 2-loop residual ${worstErr.toFixed(3)}u`);
+  return;
+ }
  if(activeMech.mode==="excavator"){
   const t=mechTime*activeMech.omega;
   const yaw=Math.sin(t*0.55)*0.75;

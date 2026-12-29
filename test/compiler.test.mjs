@@ -691,3 +691,55 @@ test("Hydraulic Excavator class: turntable/actuator ports and closed-loop solveA
   assert.equal(boomLow.inRange, true);
   assert.equal(boomHigh.inRange, true);
 });
+
+test("Walking Leg class: universal solveDistanceConstraints solves 2-loop gait over 360° & catches impossible loops", () => {
+  const engine = createEngine({ THREE, partMap, pitch: PITCH });
+  const edges = [
+    { a: "ground", b: "knee", length: 68 },
+    { a: "crankPin", b: "knee", length: 66 },
+    { a: "crankPin", b: "ankle", length: 92 },
+    { a: "knee", b: "ankle", length: 58 },
+  ];
+
+  const state = { knee: [-8, 136], ankle: [-24, 84] };
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  let worstErr = 0;
+
+  for (let s = 0; s < 36; s++) {
+    const a = (s * Math.PI * 2) / 36;
+    const crankPin = [56 + Math.cos(a) * 26, 120 + Math.sin(a) * 26];
+    const sol = engine.solveDistanceConstraints({
+      nodes: state,
+      edges,
+      pinned: { ground: [0, 118], crankPin },
+      iterations: 64,
+      tol: 0.15,
+    });
+    assert.equal(sol.converged, true, `step ${s} must converge (residual=${sol.maxResidual})`);
+    state.knee = sol.nodes.knee;
+    state.ankle = sol.nodes.ankle;
+    if (sol.maxResidual > worstErr) worstErr = sol.maxResidual;
+
+    const fx = sol.nodes.ankle[0] + (sol.nodes.ankle[0] - sol.nodes.knee[0]) * 0.9;
+    const fy = sol.nodes.ankle[1] + (sol.nodes.ankle[1] - sol.nodes.knee[1]) * 0.9;
+    minX = Math.min(minX, fx); maxX = Math.max(maxX, fx);
+    minY = Math.min(minY, fy); maxY = Math.max(maxY, fy);
+  }
+
+  assert.ok(maxX - minX > 30, "walking foot must trace a real horizontal stride");
+  assert.ok(maxY - minY > 15, "walking foot must trace a real vertical lift");
+  assert.ok(worstErr < 0.15, "2-loop residual must stay tight across full 360° crank");
+
+  // Impossible linkage MUST fail loudly!
+  const impossible = engine.solveDistanceConstraints({
+    nodes: { mid: [50, 0] },
+    edges: [
+      { a: "a", b: "mid", length: 10 },
+      { a: "b", b: "mid", length: 10 },
+    ],
+    pinned: { a: [0, 0], b: [100, 0] },
+    iterations: 32,
+  });
+  assert.equal(impossible.converged, false, "impossible distance loop must report converged=false");
+  assert.ok(impossible.unmetEdges.length > 0);
+});
