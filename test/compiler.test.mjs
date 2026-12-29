@@ -495,3 +495,44 @@ test("CEGAR lazyUnpackCheck: fattened broadphase guarantees zero false negatives
     "b-base <-> b-close must trigger speculative dirty flag and clear on lazy unpack",
   );
 });
+
+test("8x8 chassis archetypes: ball-socket/shock-mount compatibility and 8x DP corner reuse", () => {
+  const chassisMap = new Map([
+    ...partMap.entries(),
+    ["frame5x7.proc", { id: "frame5x7.proc", name: "Frame 5x7", kind: "frame", width: 5, length: 7 }],
+    ["balljoint.proc", { id: "balljoint.proc", name: "Ball Joint", kind: "balljoint" }],
+    ["shock6l.proc", { id: "shock6l.proc", name: "Shock 6L", kind: "shock", length: 96 }],
+    ["wheel_offroad.proc", { id: "wheel_offroad.proc", name: "Offroad Wheel", kind: "wheel", radius: 44, width: 38 }],
+  ]);
+  const conn = createConnectorSystem({ THREE, pitch: PITCH, partMap: chassisMap, instances: [], connections: [] });
+  const comp = createMechanismCompiler({ THREE, connectors: conn, partMap: chassisMap, pitch: PITCH });
+
+  const ball = conn.getPortDefinition(chassisMap.get("balljoint.proc"), "ball");
+  const socket = conn.getPortDefinition(chassisMap.get("balljoint.proc"), "socket");
+  const shockEnd = conn.getPortDefinition(chassisMap.get("shock6l.proc"), "top");
+  const frameHole = conn.getPortDefinition(chassisMap.get("frame5x7.proc"), "hole:1");
+
+  assert.equal(conn.arePortsCompatible(ball, socket, "ball-socket", "spherical"), true);
+  assert.equal(conn.arePortsCompatible(shockEnd, frameHole, "shock-mount", "compliant-prismatic"), true);
+  assert.equal(conn.arePortsCompatible(shockEnd, socket, "shock-mount", "compliant-prismatic"), false);
+
+  const cornerUnit = {
+    language: "frontier.lego.build",
+    version: "0.1",
+    assembly: { id: "corner", name: "Wishbone Corner", coordinateUnit: "stud" },
+    parts: [
+      { id: "upper", part: "32316.dat", assemblyId: "corner", step: 0, pose: { position: [2.5, 3, 0], rotation: [0, 0, 0] } },
+      { id: "lower", part: "32316.dat", assemblyId: "corner", step: 0, pose: { position: [2.5, 1.4, 0], rotation: [0, 0, 0] } },
+      { id: "knuckle", part: "balljoint.proc", assemblyId: "corner", step: 1, pose: { position: [4.9, 2.2, 0], rotation: [0, 0, 0] } },
+      { id: "shock", part: "shock6l.proc", assemblyId: "corner", step: 1, pose: { position: [3.2, 3.4, 0], rotation: [0, 0, 0.48] } },
+      { id: "wheel", part: "wheel_offroad.proc", assemblyId: "corner", step: 2, pose: { position: [6.2, 2, 0], rotation: [0, 0, 0] } },
+    ],
+    connections: [],
+    exports: { mount: { partId: "lower", port: "hole:1" } },
+  };
+
+  comp.clearCache();
+  for (let i = 0; i < 8; i++) comp.compileModule(cornerUnit);
+  assert.equal(comp.getStats().cacheMisses, 1, "corner should compile only ONCE");
+  assert.equal(comp.getStats().cacheHits, 7, "all 7 remaining corners should hit the DP cache");
+});

@@ -5,6 +5,8 @@ const CONNECTION_TYPES = new Set([
   "axle-through-hole",
   "axle-in-hub",
   "gear-mesh",
+  "ball-socket",
+  "shock-mount",
 ]);
 
 const MOBILITY_BY_TYPE = {
@@ -12,6 +14,8 @@ const MOBILITY_BY_TYPE = {
   "axle-through-hole": new Set(["revolute"]),
   "axle-in-hub": new Set(["fixed"]),
   "gear-mesh": new Set(["rolling"]),
+  "ball-socket": new Set(["spherical"]),
+  "shock-mount": new Set(["revolute", "compliant-prismatic"]),
 };
 
 export function createConnectorSystem({ THREE, pitch, partMap, instances, connections }) {
@@ -38,6 +42,44 @@ export function createConnectorSystem({ THREE, pitch, partMap, instances, connec
           localAxis: [0, 1, 0],
         });
       }
+    } else if (definition.kind === "frame") {
+      // 5x7 rectangular frame perimeter mounting holes
+      const w = definition.width || 5;
+      const l = definition.length || 7;
+      let idx = 1;
+      for (let z = 0; z < l; z += 2) {
+        ports.push({
+          name: "hole:" + idx++,
+          kind: "hole",
+          localPos: [-((w - 1) / 2) * pitch, 0, (z - (l - 1) / 2) * pitch],
+          localAxis: [0, 1, 0],
+        });
+        ports.push({
+          name: "hole:" + idx++,
+          kind: "hole",
+          localPos: [((w - 1) / 2) * pitch, 0, (z - (l - 1) / 2) * pitch],
+          localAxis: [0, 1, 0],
+        });
+      }
+      ports.push(
+        { name: "spine:front", kind: "mount", localPos: [0, 0, -((l - 1) / 2) * pitch], localAxis: [0, 0, -1] },
+        { name: "spine:rear", kind: "mount", localPos: [0, 0, ((l - 1) / 2) * pitch], localAxis: [0, 0, 1] },
+      );
+    } else if (definition.kind === "balljoint") {
+      ports.push(
+        { name: "ball", kind: "ball-head", localPos: [0, 0, 0], localAxis: [0, 1, 0] },
+        { name: "socket", kind: "ball-socket", localPos: [0, 0, 0], localAxis: [0, 1, 0] },
+      );
+    } else if (definition.kind === "shock") {
+      const halfLen = ((definition.length || 6 * pitch) / 2);
+      ports.push(
+        { name: "top", kind: "shock-end", localPos: [0, halfLen, 0], localAxis: [0, 1, 0] },
+        { name: "bottom", kind: "shock-end", localPos: [0, -halfLen, 0], localAxis: [0, 1, 0] },
+      );
+    } else if (definition.kind === "wheel") {
+      ports.push(
+        { name: "hub", kind: "axle-bore", localPos: [0, 0, 0], localAxis: [1, 0, 0] },
+      );
     } else if (definition.kind === "angle") {
       // 2x4 90-degree bent liftarm: 4 holes along X, 1 offset along Z
       for (let i = 0; i < 4; i++) {
@@ -150,6 +192,14 @@ export function createConnectorSystem({ THREE, pitch, partMap, instances, connec
     if (connectionType === "gear-mesh") {
       const gearLike = new Set(["gear-teeth", "rack-teeth", "worm-thread"]);
       return gearLike.has(portA.kind) && gearLike.has(portB.kind);
+    }
+    if (connectionType === "ball-socket") {
+      return (portA.kind === "ball-head" && portB.kind === "ball-socket") ||
+        (portA.kind === "ball-socket" && portB.kind === "ball-head");
+    }
+    if (connectionType === "shock-mount") {
+      return (portA.kind === "shock-end" && portB.kind === "hole") ||
+        (portA.kind === "hole" && portB.kind === "shock-end");
     }
     return false;
   }

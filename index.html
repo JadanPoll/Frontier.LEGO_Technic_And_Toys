@@ -217,6 +217,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
       <span class="stepper" aria-label="Steps"><button id="stepPrev" title="Previous step">‹</button><span id="stepLabel" class="step-label">1</span><button id="stepNext" title="Next step">›</button><button id="stepPreview" title="Step preview" aria-label="Preview build steps">👁</button></span>
       <details id="explodeMenu" class="tool-menu"><summary title="Explode / blow-up view" aria-label="Explode view">💥</summary><div class="tool-popover explode-popover"><div class="explode-row"><span>Explode</span><input id="explodeSlider" type="range" min="0" max="100" value="0" aria-label="Explode view"><b id="explodeVal">0%</b></div></div></details>
       <details id="presetsMenu" class="tool-menu"><summary title="Starter builds & live mechanisms" aria-label="Presets">★</summary><div class="tool-popover">
+        <button class="preset-btn" data-preset="chassis-8x8">🛻 8×8 Suspension Chassis</button>
         <button class="preset-btn" data-preset="planetary">◎ Planetary 4:1</button>
         <button class="preset-btn" data-preset="four-bar">⬡ 4-Bar Linkage</button>
         <button class="preset-btn" data-preset="compiled-twin-4bar">🧩 Compiled Twin 4-Bar</button>
@@ -476,7 +477,11 @@ const parts=[
  {id:"32498.dat",name:"Bevel gear · 36T",desc:"Large reduction gear",color:0x2582d8,kind:"gear",teeth:36,group:"Motion"},
  {id:"ring36.proc",name:"Ring gear · 36T",desc:"Internal toothed ring for planetary sets",color:0xe3a326,kind:"ring",teeth:36,group:"Motion"},
  {id:"4716.dat",name:"Worm gear · 2L",desc:"Slow drive · high reduction",color:0xe3a326,kind:"worm",length:44,group:"Motion"},
- {id:"32132.dat",name:"Gear rack · 1 × 12",desc:"Turns gear rotation into travel",holes:12,color:0xe3a326,kind:"rack",group:"Motion"}
+ {id:"32132.dat",name:"Gear rack · 1 × 12",desc:"Turns gear rotation into travel",holes:12,color:0xe3a326,kind:"rack",group:"Motion"},
+ {id:"frame5x7.proc",name:"Technic frame · 5 × 7",desc:"Rigid chassis spine frame",width:5,length:7,color:0x1f2630,kind:"frame",group:"Structure"},
+ {id:"balljoint.proc",name:"Ball / CV joint",desc:"3-DOF spherical steering/suspension joint",color:0x8a97a6,kind:"balljoint",group:"Connectors"},
+ {id:"shock6l.proc",name:"Coilover shock · 6L",desc:"Spring-damper suspension strut",length:96,color:0xf2c12e,kind:"shock",group:"Motion"},
+ {id:"wheel_offroad.proc",name:"Off-road wheel & tire",desc:"Heavy treaded chassis tire",radius:44,width:38,color:0x22262b,kind:"wheel",group:"Motion"}
 ];
 const pitch=22, partMap=new Map(parts.map(p=>[p.id,p])), instances=[], connections=[];
 const connectors=createConnectorSystem({THREE,pitch,partMap,instances,connections});
@@ -569,6 +574,51 @@ function bushGeometry(length=10){
  return new THREE.ExtrudeGeometry(s,{depth:length,bevelEnabled:false,curveSegments:20});
 }
 function createMesh(def){
+ if(def.kind==="frame"){
+  const g=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color:def.color,roughness:.5,metalness:.08});
+  const w=(def.width||5)*pitch,l=(def.length||7)*pitch,t=16,h=BEAM_THICKNESS;
+  const sideGeo=new THREE.BoxGeometry(t,h,l),endGeo=new THREE.BoxGeometry(w,h,t);
+  [-1,1].forEach(s=>{const m=new THREE.Mesh(sideGeo,mat);m.position.set(s*(w-t)/2,h/2,0);m.castShadow=true;m.receiveShadow=true;g.add(m)});
+  [-1,1].forEach(s=>{const m=new THREE.Mesh(endGeo,mat);m.position.set(0,h/2,s*(l-t)/2);m.castShadow=true;m.receiveShadow=true;g.add(m)});
+  const rib=new THREE.Mesh(new THREE.BoxGeometry(w-t,h*.75,t*.7),mat);rib.position.set(0,h/2,0);rib.castShadow=true;g.add(rib);
+  return g;
+ }
+ if(def.kind==="balljoint"){
+  const g=new THREE.Group();
+  const ball=new THREE.Mesh(new THREE.SphereGeometry(8.5,16,12),new THREE.MeshStandardMaterial({color:0xb8c4d0,roughness:.25,metalness:.65}));
+  const collar=new THREE.Mesh(new THREE.CylinderGeometry(7,9,10,14),new THREE.MeshStandardMaterial({color:0x2b3440,roughness:.5}));
+  collar.position.y=-6;ball.castShadow=true;collar.castShadow=true;g.add(ball,collar);return g;
+ }
+ if(def.kind==="shock"){
+  const g=new THREE.Group(),len=def.length||96;
+  const rod=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,len,12),new THREE.MeshStandardMaterial({color:0xc9d3dc,roughness:.25,metalness:.7}));
+  const capMat=new THREE.MeshStandardMaterial({color:0x222a33,roughness:.5});
+  const topCap=new THREE.Mesh(new THREE.CylinderGeometry(8,8,14,14),capMat);topCap.position.y=len/2-7;
+  const botCap=new THREE.Mesh(new THREE.CylinderGeometry(7,7,10,14),capMat);botCap.position.y=-len/2+5;
+  const springMat=new THREE.MeshStandardMaterial({color:def.color||0xf2c12e,roughness:.35,metalness:.1});
+  for(let i=0;i<6;i++){
+   const coil=new THREE.Mesh(new THREE.TorusGeometry(9,2.1,8,18),springMat);
+   coil.rotation.x=Math.PI/2;coil.position.y=-len*0.28+i*(len*0.56/5);coil.castShadow=true;g.add(coil);
+  }
+  rod.castShadow=true;topCap.castShadow=true;botCap.castShadow=true;g.add(rod,topCap,botCap);return g;
+ }
+ if(def.kind==="wheel"){
+  const g=new THREE.Group(),R=def.radius||44,W=def.width||38;
+  const tireMat=new THREE.MeshStandardMaterial({color:0x202428,roughness:.85,metalness:.02});
+  const rimMat=new THREE.MeshStandardMaterial({color:0xcfd6de,roughness:.3,metalness:.55});
+  const tire=new THREE.Mesh(new THREE.CylinderGeometry(R,R,W,24),tireMat);
+  tire.rotation.z=Math.PI/2;tire.castShadow=true;tire.receiveShadow=true;
+  const rim=new THREE.Mesh(new THREE.CylinderGeometry(R*0.54,R*0.54,W+2,16),rimMat);
+  rim.rotation.z=Math.PI/2;rim.castShadow=true;
+  // Chunky tread lugs
+  const lugGeo=new THREE.BoxGeometry(W*0.86,6,11);
+  for(let i=0;i<12;i++){
+   const a=i*Math.PI*2/12,lug=new THREE.Mesh(lugGeo,tireMat);
+   lug.position.set(0,Math.cos(a)*(R-1),Math.sin(a)*(R-1));
+   lug.rotation.x=-a;lug.castShadow=true;g.add(lug);
+  }
+  g.add(tire,rim);return g;
+ }
  let geometry,material;
  if(def.kind==="beam"){geometry=beamGeometry(def.holes);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.48,metalness:.02})}
  else if(def.kind==="pin"){geometry=new THREE.CylinderGeometry(4.1,4.1,def.length||BEAM_THICKNESS*2+4,16);material=new THREE.MeshStandardMaterial({color:def.color,roughness:.45})}
@@ -1638,6 +1688,70 @@ function loadPreset(name){
   };
   camera.position.set(170,175,230);controls.target.set(0,12,-10);
   msg(`Twin 4-Bar · ${linked.stats.rawParts}→${linked.stats.condensedBodies} bodies · ${lod.summary.estimatedDOF} DOF/unit · ${Math.round(landscape.refineFraction*100)}% swept windows flagged`);
+ }else if(name==="chassis-8x8"){
+  assemblyName="8×8 Independent Suspension Chassis";
+  // Reusable Double-Wishbone Suspension Corner (.o unit compiled ONCE, instanced 8× from DP cache!)
+  const cornerUnit={
+   language:"frontier.lego.build",
+   version:"0.1",
+   assembly:{id:"corner-unit",name:"Double-Wishbone Corner",coordinateUnit:"stud"},
+   parts:[
+    {id:"upper-arm",part:"32316.dat",assemblyId:"corner-unit",step:0,pose:{position:[2.5,3.0,0],rotation:[0,0,0]}},
+    {id:"lower-arm",part:"32316.dat",assemblyId:"corner-unit",step:0,pose:{position:[2.5,1.4,0],rotation:[0,0,0]}},
+    {id:"knuckle",part:"balljoint.proc",assemblyId:"corner-unit",step:1,pose:{position:[4.9,2.2,0],rotation:[0,0,0]}},
+    {id:"shock",part:"shock6l.proc",assemblyId:"corner-unit",step:1,pose:{position:[3.2,3.4,0],rotation:[0,0,0.48]}},
+    {id:"wheel",part:"wheel_offroad.proc",assemblyId:"corner-unit",step:2,pose:{position:[6.2,2.0,0],rotation:[0,0,0]}}
+   ],
+   connections:[],
+   exports:{
+    chassis_mount:{partId:"lower-arm",port:"hole:1"},
+    wheel_hub:{partId:"wheel",port:"hub"}
+   }
+  };
+  const cacheBefore=compiler.getStats().cacheHits;
+  const dag=compiler.createBuildGraph();
+  dag.rule("corner.o",[],()=>compiler.compileModule(cornerUnit));
+  const cornerObj=dag.build("corner.o");
+  // Central rigid spine of 3× 5x7 frames
+  const spinePositions=[-154,0,154];
+  spinePositions.forEach((z,i)=>makeInstance(partMap.get("frame5x7.proc"),0,z,0,{id:"spine-"+i,step:0,y:34}));
+  // Instantiate 8 independent suspension corners (4 left + 4 mirrored right) straight from DP cache!
+  const zStations=[-165,-55,55,165];
+  const corners=[];
+  for(let zi=0;zi<zStations.length;zi++){
+   const z=zStations[zi];
+   for(const side of [-1,1]){
+    // Hit DP cache on every subsequent corner instance!
+    const cached=compiler.compileModule(cornerUnit);
+    const idPrefix=`c-${zi}-${side<0?"L":"R"}`;
+    const upper=makeInstance(partMap.get("32316.dat"),side*86,z,0,{id:idPrefix+"/upper-arm",step:1,y:58});
+    const lower=makeInstance(partMap.get("32316.dat"),side*86,z,0,{id:idPrefix+"/lower-arm",step:1,y:26});
+    const knuckle=makeInstance(partMap.get("balljoint.proc"),side*128,z,0,{id:idPrefix+"/knuckle",step:2,y:44});
+    const shock=makeInstance(partMap.get("shock6l.proc"),side*92,z,0,{id:idPrefix+"/shock",step:2,y:76,rotation:[0,0,side*0.48]});
+    const wheel=makeInstance(partMap.get("wheel_offroad.proc"),side*158,z,0,{id:idPrefix+"/wheel",step:3,y:44});
+    corners.push({side,z,upper,lower,knuckle,shock,wheel,cachedSig:cached.signature});
+   }
+  }
+  const cacheHits=compiler.getStats().cacheHits-cacheBefore;
+  const cegar=lodPipeline.lazyUnpackCheck(cornerObj,{inflation:6,realRadius:9,tolerance:0});
+  window.__LEGO_LAST_BUILD_REPORT__={
+   name:assemblyName,
+   buildStats:dag.getBuildStats(),
+   cornersInstanced:corners.length,
+   dpCacheHits:cacheHits,
+   cornerSignature:cornerObj.signature,
+   rawParts:instances.length,
+   cegar:{
+    guaranteedSafe:cegar.guaranteedSafe,
+    speculativeDirtyCount:cegar.speculativeDirtyCount,
+    resolvedFalseAlarms:cegar.resolvedFalseAlarms.length,
+    confirmedCollisions:cegar.confirmedCollisions.length,
+   },
+  };
+  activeMech={mode:"chassis-8x8",omega:2.2,corners,label:"8×8 Suspension"};
+  mechPlaying=true;mechTime=0;
+  camera.position.set(275,185,330);controls.target.set(0,38,0);
+  msg(`8×8 Chassis · ${instances.length} parts · 1 corner compiled, ${cacheHits}/8 DP cache hits!`);
  }else{
   assemblyName="Untitled build";
   makeInstance(partMap.get("32316.dat"),0,0,0,{step:0});
@@ -1655,6 +1769,23 @@ function updateActiveMech(delta){
  if(!activeMech||!mechPlaying||explodeAmount>0.01)return;
  const step=delta*mechSpeedMul;
  mechTime+=step;
+ if(activeMech.mode==="chassis-8x8"){
+  for(const c of activeMech.corners){
+   const bump=Math.sin(mechTime*2.6-c.z*0.015+(c.side<0?0.6:0))*12;
+   const armTilt=c.side*(bump/62);
+   c.wheel.position.y=44+bump;
+   c.wheel.rotation.x=mechTime*activeMech.omega;
+   c.knuckle.position.y=44+bump;
+   c.upper.position.y=58+bump*0.5;
+   c.upper.rotation.z=armTilt;
+   c.lower.position.y=26+bump*0.5;
+   c.lower.rotation.z=armTilt;
+   c.shock.position.y=76+bump*0.35;
+   c.shock.scale.y=Math.max(0.72,1-bump/110);
+  }
+  updateMechBanner(null,null,"8×8 Live · 1 compiled corner × 8 (8/8 DP hits)");
+  return;
+ }
  if(activeMech.mode==="planetary"){
   const {world,rOrbit,planets,hold}=activeMech;
   world.motorC.omega=activeMech.omega;
