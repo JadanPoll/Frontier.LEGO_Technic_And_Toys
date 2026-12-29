@@ -4,6 +4,8 @@
 
 A course explorer and engineering workbench for studying LEGO construction, mechanisms, and build sequences.
 
+Why not have a QR code on lego technic boxes that takes you to workspace ids whre you can see the toy fully assembled, play with blowups, and see the decomposed engineering parts and structure of things.
+
 ## Current slice: Compose
 
 Open [index.html](index.html) in a browser with network access. The workbench opens on a beam and a loose pin near its holes, so the connection can be discovered by moving the piece. Drag parts directly in the 3D canvas; a live ring marks an available beam hole when placing or moving a pin. Connected parts move together. Undo and redo cover edits and model loading, with keyboard shortcuts on desktop. Parts can be assigned to build steps; **Preview** reveals the assembly cumulatively through the sequence. Rotation, duplication, deletion, and save/open for LEGO Build Language (LBL) 0.1 JSON files are also available.
