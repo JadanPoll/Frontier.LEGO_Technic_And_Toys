@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { createEngine } from "../engine.js";
 import {
+  LAYER_SPACING,
   validateMachineSpec,
   evaluateMachine,
   FOUR_BAR_SPEC,
@@ -10,6 +11,8 @@ import {
   DRIVETRAIN_RATIO_SPEC,
   DELTA_ROBOT_SPEC,
 } from "../ir.js";
+import { createLODPipeline } from "../lod.js";
+import { createConnectorSystem } from "../connectors.js";
 
 // Minimal math shim for createEngine
 const THREE = {
@@ -129,4 +132,57 @@ test("3D Delta Robot pure-data IR: converges in full 3D and moves end-effector i
     const len = Math.hypot(ee[0] - e[0], ee[1] - e[1], ee[2] - e[2]);
     assert.ok(Math.abs(len - 132) < 0.2, `3D rod ${elbowId}->ee length drift: ${len}`);
   }
+});
+
+test("Z-layer stacking: stacked 4-Bar & Walking Leg clear 360° with 0 clips; flat layer:0 fails loudly", () => {
+  const lod = createLODPipeline({
+    THREE,
+    connectors: createConnectorSystem({ THREE, pitch: 22, partMap: new Map(), instances: [], connections: [] }),
+    partMap: new Map(),
+    pitch: 22,
+  });
+
+  function checkSpecSweep(spec) {
+    let prev = null;
+    const ignorePairs = [];
+    for (let i = 0; i < spec.bars.length; i++) {
+      for (let j = i + 1; j < spec.bars.length; j++) {
+        const a = spec.bars[i], b = spec.bars[j];
+        if (a.a === b.a || a.a === b.b || a.b === b.a || a.b === b.b) {
+          ignorePairs.push([a.id, b.id]);
+        }
+      }
+    }
+    return lod.sweptClearanceCheck({
+      samples: 24,
+      inflation: 4,
+      realRadius: 5.5,
+      ignorePairs,
+      poseFn: (t) => {
+        const res = evaluateMachine(spec, {
+          engine,
+          controlValues: { crankAngle: t * Math.PI * 2 },
+          prevNodes: prev,
+        });
+        prev = res.nodes;
+        return spec.bars.map((b) => {
+          const z = (b.layer ?? 0) * LAYER_SPACING;
+          const pA = res.nodes[b.a], pB = res.nodes[b.b];
+          return { id: b.id, endA: [pA[0], pA[1], z], endB: [pB[0], pB[1], z], radius: 5.5 };
+        });
+      },
+    });
+  }
+
+  // Stacked specs MUST pass with ZERO violations across full 360°
+  const fourBarStacked = checkSpecSweep(FOUR_BAR_SPEC);
+  assert.equal(fourBarStacked.passed, true, `stacked 4-Bar clipped: ${JSON.stringify(fourBarStacked.violations[0])}`);
+  const walkerStacked = checkSpecSweep(WALKING_LEG_SPEC);
+  assert.equal(walkerStacked.passed, true, `stacked Walker clipped: ${JSON.stringify(walkerStacked.violations[0])}`);
+
+  // Flattened layer:0 specs MUST fail loudly (proving the bug is genuinely fixed, not hidden!)
+  const flatWalker = { ...WALKING_LEG_SPEC, bars: WALKING_LEG_SPEC.bars.map((b) => ({ ...b, layer: 0 })) };
+  const walkerFlat = checkSpecSweep(flatWalker);
+  assert.equal(walkerFlat.passed, false, "flattened Walker at layer:0 MUST be caught clipping");
+  assert.ok(walkerFlat.violationCount > 0);
 });

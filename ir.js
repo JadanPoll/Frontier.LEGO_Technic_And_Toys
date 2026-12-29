@@ -14,6 +14,7 @@
 
 const IR_LANGUAGE = "frontier.lego.machine";
 const IR_VERSION = "0.2";
+export const LAYER_SPACING = 20;
 const ALLOWED_CONSTRAINTS = new Set(["distance", "ratio", "actuator", "weld"]);
 const ALLOWED_DRIVERS = new Set(["orbit"]);
 
@@ -258,10 +259,10 @@ export const FOUR_BAR_SPEC = {
     { type: "distance", a: "o4", b: "c", length: 44 },
   ],
   bars: [
-    { id: "ground", a: "o2", b: "o4", color: 0x333c48 },
-    { id: "crank", a: "o2", b: "b", color: 0xe86b2b },
-    { id: "coupler", a: "b", b: "c", color: 0x1670d2 },
-    { id: "rocker", a: "o4", b: "c", color: 0x1670d2 },
+    { id: "ground", a: "o2", b: "o4", color: 0x333c48, layer: 0 },
+    { id: "crank", a: "o2", b: "b", color: 0xe86b2b, layer: 1 },
+    { id: "rocker", a: "o4", b: "c", color: 0x1670d2, layer: 1 },
+    { id: "coupler", a: "b", b: "c", color: 0x1670d2, layer: 2 },
   ],
 };
 
@@ -301,11 +302,11 @@ export const WALKING_LEG_SPEC = {
     { type: "distance", a: "knee", b: "ankle", length: 58 },
   ],
   bars: [
-    { id: "crank", a: "crankCenter", b: "crankPin", color: 0xe86b2b },
-    { id: "rocker", a: "ground", b: "knee", color: 0x1670d2 },
-    { id: "couplerA", a: "crankPin", b: "knee", color: 0x1670d2 },
-    { id: "couplerB", a: "crankPin", b: "ankle", color: 0xe86b2b },
-    { id: "shin", a: "knee", b: "foot", color: 0x1670d2 },
+    { id: "crank", a: "crankCenter", b: "crankPin", color: 0xe86b2b, layer: 0 },
+    { id: "couplerA", a: "crankPin", b: "knee", color: 0x1670d2, layer: 1 },
+    { id: "rocker", a: "ground", b: "knee", color: 0x1670d2, layer: 2 },
+    { id: "couplerB", a: "crankPin", b: "ankle", color: 0xe86b2b, layer: 3 },
+    { id: "shin", a: "knee", b: "foot", color: 0x1670d2, layer: 4 },
   ],
 };
 
