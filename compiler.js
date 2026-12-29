@@ -22,9 +22,12 @@ function hashString(str) {
   return (h >>> 0).toString(16).padStart(8, "0");
 }
 
-function roundVec(v, digits = 5) {
+function roundVec(v, digits = 4) {
   const f = 10 ** digits;
-  return v.map((n) => Math.round(n * f) / f);
+  return v.map((n) => {
+    const r = Math.round(n * f) / f;
+    return r === 0 ? 0 : r;
+  });
 }
 
 export function createMechanismCompiler({ THREE, connectors, partMap, pitch = 22 }) {
@@ -34,15 +37,66 @@ export function createMechanismCompiler({ THREE, connectors, partMap, pitch = 22
     cacheMisses: 0,
   };
 
+  /**
+   * Separate a part record into:
+   *   - intrinsic: catalog ID, chirality flag, material class (HASHED)
+   *   - instance:  world pose, color, label, step, UI metadata (EXCLUDED from hash)
+   */
+  function splitPartStruct(part) {
+    const def = partMap.get(part.part);
+    return {
+      intrinsic: {
+        part: part.part,
+        kind: def?.kind || "part",
+        isChiral: !!def?.isChiral,
+        parity: part.parity ?? 1,
+      },
+      instance: {
+        id: part.id,
+        assemblyId: part.assemblyId,
+        step: part.step ?? 0,
+        color: part.color ?? def?.color ?? null,
+        label: part.label ?? null,
+        pose: part.pose || { position: [0, 0, 0], rotation: [0, 0, 0] },
+      },
+    };
+  }
+
+  /**
+   * Transform-invariant canonical signature:
+   * Hashes only IntrinsicSpec + relative poses in the anchor frame + topology + exports.
+   * Translating, rotating, recoloring, or relabeling an identical module hits the same cache entry!
+   */
   function canonicalSignature(sourceDoc) {
-    const parts = [...(sourceDoc.parts || [])]
-      .map((p) => ({
-        id: p.id,
-        part: p.part,
-        position: roundVec(p.pose?.position || [0, 0, 0]),
-        rotation: roundVec(p.pose?.rotation || [0, 0, 0]),
-      }))
+    const sortedParts = [...(sourceDoc.parts || [])]
       .sort((a, b) => a.id.localeCompare(b.id));
+
+    const anchor = sortedParts[0];
+    const anchorPos = anchor
+      ? new THREE.Vector3(...(anchor.pose?.position || [0, 0, 0]))
+      : new THREE.Vector3();
+    const anchorQuat = anchor
+      ? new THREE.Quaternion().setFromEuler(new THREE.Euler(...(anchor.pose?.rotation || [0, 0, 0]), "XYZ"))
+      : new THREE.Quaternion();
+    const invAnchorQuat = anchorQuat.clone().invert();
+
+    const parts = sortedParts.map((p) => {
+      const { intrinsic } = splitPartStruct(p);
+      const pPos = new THREE.Vector3(...(p.pose?.position || [0, 0, 0]));
+      const pQuat = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(...(p.pose?.rotation || [0, 0, 0]), "XYZ"),
+      );
+      const relPos = pPos.sub(anchorPos).applyQuaternion(invAnchorQuat);
+      const relQuat = invAnchorQuat.clone().multiply(pQuat);
+      return {
+        id: p.id,
+        part: intrinsic.part,
+        isChiral: intrinsic.isChiral,
+        parity: intrinsic.isChiral ? intrinsic.parity : 1,
+        relPos: roundVec([relPos.x, relPos.y, relPos.z]),
+        relQuat: roundVec([relQuat.x, relQuat.y, relQuat.z, relQuat.w]),
+      };
+    });
 
     const connections = [...(sourceDoc.connections || [])]
       .map((c) => ({
@@ -456,6 +510,86 @@ export function createMechanismCompiler({ THREE, connectors, partMap, pitch = 22
     });
   }
 
+  /**
+   * make-style incremental Build DAG:
+   *   rule(target, prerequisites, recipe)
+   *   build(target) -> rebuilds only dirty targets whose prerequisites changed
+   *   invalidate(target) -> marks target and all downstream dependents dirty
+   */
+  function createBuildGraph() {
+    const rules = new Map();
+    const artifacts = new Map();
+    const dirty = new Set();
+    const buildStats = { rebuilt: 0, skipped: 0 };
+
+    function rule(target, prerequisites = [], recipe) {
+      if (typeof target !== "string" || !target) {
+        throw new Error("Build target name must be a nonempty string.");
+      }
+      if (typeof recipe !== "function") {
+        throw new Error(`Build rule "${target}" must provide a recipe function.`);
+      }
+      rules.set(target, { target, prerequisites: [...prerequisites], recipe });
+      dirty.add(target);
+      // Mark any existing downstream dependents dirty
+      invalidate(target);
+    }
+
+    function invalidate(target) {
+      const queue = [target];
+      const visited = new Set();
+      while (queue.length > 0) {
+        const current = queue.shift();
+        if (visited.has(current)) continue;
+        visited.add(current);
+        dirty.add(current);
+        for (const [name, r] of rules.entries()) {
+          if (r.prerequisites.includes(current)) {
+            queue.push(name);
+          }
+        }
+      }
+    }
+
+    function build(target, visiting = new Set()) {
+      const r = rules.get(target);
+      if (!r) {
+        throw new Error(`No build rule defined for target "${target}".`);
+      }
+      if (visiting.has(target)) {
+        throw new Error(`Cyclic dependency detected in build graph at target "${target}".`);
+      }
+
+      visiting.add(target);
+      const depResults = {};
+      for (const pre of r.prerequisites) {
+        depResults[pre] = build(pre, visiting);
+      }
+      visiting.delete(target);
+
+      if (!dirty.has(target) && artifacts.has(target)) {
+        buildStats.skipped++;
+        return artifacts.get(target);
+      }
+
+      const output = r.recipe(depResults, { target, prerequisites: r.prerequisites });
+      artifacts.set(target, output);
+      dirty.delete(target);
+      buildStats.rebuilt++;
+      return output;
+    }
+
+    function getBuildStats() {
+      return {
+        ...buildStats,
+        targets: rules.size,
+        dirtyCount: dirty.size,
+      };
+    }
+
+    return Object.freeze({ rule, invalidate, build, getBuildStats });
+  }
+
   function getStats() {
     return { ...stats, cachedObjects: cache.size };
   }
@@ -467,9 +601,11 @@ export function createMechanismCompiler({ THREE, connectors, partMap, pitch = 22
   }
 
   return Object.freeze({
+    splitPartStruct,
     canonicalSignature,
     compileModule,
     linkModules,
+    createBuildGraph,
     getStats,
     clearCache,
   });

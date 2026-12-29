@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { createConnectorSystem } from "../connectors.js";
 import { createBuildLanguage } from "../build-language.js";
 import { createMechanismCompiler } from "../compiler.js";
+import { createLODPipeline } from "../lod.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..");
@@ -230,4 +231,115 @@ test("compiler DP memoization, rigid condensation, and cross-module linking", ()
       }],
     });
   }, /Unresolved exported port/);
+});
+
+test("struct separation: transform/color/label invariant hashing and chirality protection", () => {
+  const chiralMap = new Map([
+    ...partMap.entries(),
+    ["chiral-panel", { id: "chiral-panel", name: "Chiral Panel", kind: "beam", holes: 3, isChiral: true }],
+  ]);
+  const c2 = createMechanismCompiler({ THREE, connectors, partMap: chiralMap, pitch: PITCH });
+
+  const base = {
+    language: "frontier.lego.build",
+    version: "0.1",
+    assembly: { id: "a", name: "Base", coordinateUnit: "stud" },
+    parts: [
+      { id: "b1", part: "32316.dat", assemblyId: "a", step: 0, color: 0xff0000, label: "Left", pose: { position: [0, 0, 0], rotation: [0, 0, 0] } },
+      { id: "p1", part: "2780.dat", assemblyId: "a", step: 1, pose: { position: [0, 0, 0], rotation: [0, 0, 0] } },
+    ],
+    connections: [
+      { id: "c1", type: "pin-through-hole", from: { partId: "p1", port: "shaft", offset: 0 }, to: { partId: "b1", port: "hole:3" }, mobility: "fixed" },
+    ],
+    exports: { mount: { partId: "b1", port: "hole:1" } },
+  };
+
+  // Translated by [10, 5, -3], rotated 90° around Y, recolored, relabeled
+  const movedAndRecolored = {
+    ...base,
+    assembly: { id: "b", name: "Moved Copy", coordinateUnit: "stud" },
+    parts: [
+      { id: "b1", part: "32316.dat", assemblyId: "b", step: 4, color: 0x00ff00, label: "Right", pose: { position: [10, 5, -3], rotation: [0, Math.PI / 2, 0] } },
+      { id: "p1", part: "2780.dat", assemblyId: "b", step: 5, pose: { position: [10, 5, -3], rotation: [0, Math.PI / 2, 0] } },
+    ],
+  };
+
+  assert.equal(
+    c2.canonicalSignature(base),
+    c2.canonicalSignature(movedAndRecolored),
+    "translated/rotated/recolored/relabeled modules must share the same canonical hash",
+  );
+
+  // Chiral part parity MUST change signature
+  const leftChiral = {
+    parts: [{ id: "cp", part: "chiral-panel", parity: 1, pose: { position: [0, 0, 0], rotation: [0, 0, 0] } }],
+    connections: [],
+  };
+  const rightChiral = {
+    parts: [{ id: "cp", part: "chiral-panel", parity: -1, pose: { position: [0, 0, 0], rotation: [0, 0, 0] } }],
+    connections: [],
+  };
+  assert.notEqual(
+    c2.canonicalSignature(leftChiral),
+    c2.canonicalSignature(rightChiral),
+    "chiral parts with opposite parity must NOT collide in the DP cache",
+  );
+});
+
+test("make-style Build DAG: incremental rebuild, invalidation, and cycle detection", () => {
+  const dag = compiler.createBuildGraph();
+  const runs = { a: 0, b: 0, link: 0 };
+
+  dag.rule("a.o", [], () => { runs.a++; return { val: 1 }; });
+  dag.rule("b.o", [], () => { runs.b++; return { val: 2 }; });
+  dag.rule("app", ["a.o", "b.o"], (deps) => { runs.link++; return deps["a.o"].val + deps["b.o"].val; });
+
+  assert.equal(dag.build("app"), 3);
+  assert.deepEqual(runs, { a: 1, b: 1, link: 1 });
+
+  // Second build with no changes skips everything
+  assert.equal(dag.build("app"), 3);
+  assert.deepEqual(runs, { a: 1, b: 1, link: 1 });
+
+  // Invalidate only a.o -> rebuilds a.o and downstream app, skips b.o!
+  dag.invalidate("a.o");
+  assert.equal(dag.build("app"), 3);
+  assert.deepEqual(runs, { a: 2, b: 1, link: 2 });
+
+  // Cycle detection
+  const cyclic = compiler.createBuildGraph();
+  cyclic.rule("x", ["y"], () => 1);
+  cyclic.rule("y", ["x"], () => 2);
+  assert.throws(() => cyclic.build("x"), /Cyclic dependency/);
+});
+
+test("multi-tier LOD pipeline: dead-hole elimination, full overhang envelope, and detail flags", () => {
+  const lod = createLODPipeline({ THREE, connectors, partMap, pitch: PITCH });
+
+  const sevenBarWithTwoPins = {
+    language: "frontier.lego.build",
+    version: "0.1",
+    assembly: { id: "bar", name: "Overhanging Bar", coordinateUnit: "stud" },
+    parts: [
+      { id: "beam", part: "32524.dat", assemblyId: "bar", step: 0, pose: { position: [0, 0, 0], rotation: [0, 0, 0] } },
+      { id: "p1", part: "2780.dat", assemblyId: "bar", step: 1, pose: { position: [-1, 0, 0], rotation: [0, 0, 0] } },
+      { id: "p2", part: "2780.dat", assemblyId: "bar", step: 1, pose: { position: [1, 0, 0], rotation: [0, 0, 0] } },
+    ],
+    connections: [
+      { id: "c1", type: "pin-through-hole", from: { partId: "p1", port: "shaft", offset: 0 }, to: { partId: "beam", port: "hole:3" }, mobility: "fixed" },
+      { id: "c2", type: "pin-through-hole", from: { partId: "p2", port: "shaft", offset: 0 }, to: { partId: "beam", port: "hole:5" }, mobility: "revolute" },
+    ],
+    exports: {},
+  };
+
+  const compiled = compiler.compileModule(sevenBarWithTwoPins);
+  const report = lod.verifyCompiledModule(compiled);
+
+  assert.equal(report.passed, true);
+  assert.equal(report.stoppedAt, 3);
+  assert.equal(report.summary.strippedPorts, 5, "7L beam with 2 used holes must strip 5 unused holes at LOD 0");
+  assert.equal(report.summary.overhangCount, 1, "LOD 1 must keep unused overhanging end flagged for clearance");
+  assert.equal(report.summary.needsFullMeshPass, true, "LOD 3 should flag overhanging beam for swept-volume check");
+  const beamCapsule = report.stages[1].capsules.find((c) => c.partId === "beam");
+  assert.ok(Math.abs(beamCapsule.endB[0] - beamCapsule.endA[0]) > 6 * PITCH, "physical capsule must span FULL 7L beam length");
 });
